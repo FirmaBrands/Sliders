@@ -67,7 +67,7 @@
     bus.sub(T.votes, (d, _t, [pid]) => {
       if (!d) people.delete(pid);
       else people.set(pid, {
-        n: clip(d.n, 24), m: clip(d.m, 12), e: d.e, r: d.r,
+        n: clip(d.n, 24), m: clip(d.m, 12), e: d.e, r: d.r, ok: !!d.ok,
         v: Array.isArray(d.v) ? d.v.slice(0, 12).map(x => (typeof x === 'number' ? clamp(x) : null)) : [],
       });
       queueRender();
@@ -151,7 +151,8 @@
 
     const ppl = present();
     renderCrowd(ppl);
-    el.chipCount.textContent = ppl.length === 1 ? '1 person' : `${ppl.length} people`;
+    const ready = ppl.filter(([, p]) => p.ok && p.r === state.round).length;
+    el.chipCount.textContent = (ppl.length === 1 ? '1 person' : `${ppl.length} people`) + (state.tpl && state.phase !== 'reveal' && ppl.length ? ` · ${ready} ready` : '');
 
     const key = state.tpl ? JSON.stringify(state.tpl) : '';
     if (key !== builtKey) { buildStage(); builtKey = key; }

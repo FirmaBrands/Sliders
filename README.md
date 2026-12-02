@@ -19,11 +19,13 @@ It's static HTML/CSS/JS with no build step, server or account. It runs free on G
 
 1. Open `https://<you>.github.io/sliders/` on the big screen and press **F** for full screen.
 2. Scan the code on screen with your phone. That phone now controls the display. The phone remembers it, so next time just open `admin.html`.
-3. In **Templates**, create or edit a presentation: a title, then up to 12 sliders. Each end of a slider can be a word, an image (tap the picture button next to it), or both. Turn on **Show slider titles on screen** if you want each slider's question shown above it.
-4. Tap **Present**. The join code appears in the corner of the display. Use **Join code on screen → Full screen** while people are arriving.
-5. People scan, enter a name, pick a mascot and drag. Their mascots move live on the screen. Nobody can sit on the fence: 40–60% can't be chosen, so the handle snaps to one side.
-6. Tap **Reveal results**. Each slider's average marker sweeps in from the side the room leans away from. **Reopen voting** goes back, **Reset votes** starts the round over.
-7. After the reveal, **Who voted where** on your phone lists every person on every slider. Switch **On screen** to bring everyone's mascots back on the big screen with their names.
+3. While people scan the join code, tap **Write the sliders**: a title, then up to 12 sliders. Each end can be a word, an image (the picture button next to it), or both. Or tap **Start** next to a saved template.
+   - **Show slider titles on screen** adds a question above each slider.
+   - **Also save as a template** keeps these sliders for next time.
+4. People drag their mascot on each slider, then tap **Done**. Your phone shows how many are ready. Nobody can sit on the fence: 40–60% can't be chosen, so the handle snaps to one side.
+5. Tap **Reveal results**. Each slider's average marker sweeps in from the side the room leans away from.
+6. After the reveal, **Who voted where** lists every person on every slider. Switch **On screen** to show everyone's mascots with names on the big screen.
+7. **New session** goes straight to the next set of sliders; **End session** puts the screen back to the join code. Less common controls (join code size, clearing votes or the audience) are under **More options**.
 
 The display keeps its room code across reloads, so a refresh mid-session loses nothing. Votes and the reveal state come back on their own.
 
@@ -42,7 +44,6 @@ The display keeps its room code across reloads, so a refresh mid-session loses n
 
 Without GitHub storage, templates are saved on the presenter's phone, in the browser's local storage. To move them to another device, use **Export all** and **Import**.
 
-To ship default templates with your copy, edit `templates.json`. Those load the first time a phone opens the controls.
 
 ## Saving templates and results to a private GitHub repository
 
@@ -81,7 +82,6 @@ Good to know:
 index.html      big-screen display
 vote.html       participant page
 admin.html      presenter controls + template editor
-templates.json  starter templates
 assets/         styles, scripts, Polin fonts (check your licence covers web use)
 vendor/         mqtt.js (MIT), qrcode-generator (MIT)
 ```

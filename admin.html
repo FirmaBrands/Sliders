@@ -17,12 +17,12 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <span class="tabs-ind" id="tabsInd"></span>
-    <button role="tab" aria-selected="true" data-tab="live">Live</button>
+    <span class="tabs-ind"></span>
+    <button role="tab" aria-selected="true" data-tab="live">Session</button>
     <button role="tab" aria-selected="false" data-tab="tpl">Templates</button>
   </nav>
 
-  <!-- Live -->
+  <!-- Session -->
   <section class="panel" id="tab-live" role="tabpanel">
     <div class="empty" id="noRoom">
       <div class="empty-art"><i></i></div>
@@ -31,23 +31,34 @@
       <a class="btn" href="index.html" target="_blank" rel="noopener">Open the display</a>
     </div>
 
+    <!-- Nothing running: start something -->
+    <div class="start" id="idle" hidden>
+      <span class="pill" id="screenPill0"><span class="dot"></span><span>Screen offline</span></span>
+      <h2 class="start-title">Start a session</h2>
+      <p class="start-sub" id="idleCount"></p>
+      <button class="btn primary block go" id="newSession">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Write the sliders</button>
+      <div class="start-tpl" id="startTpl" hidden>
+        <h3 class="h3">Or start from a template</h3>
+        <div class="present" id="startList"></div>
+      </div>
+    </div>
+
+    <!-- A session is on screen -->
     <div class="live" id="live" hidden>
       <div class="now">
         <div class="now-top">
           <span class="pill" id="screenPill"><span class="dot"></span><span>Screen offline</span></span>
-          <span class="people"><span class="faces" id="faces"></span><b id="pCount">0</b></span>
+          <span class="people"><span class="faces" id="faces"></span></span>
         </div>
-        <h2 class="now-title" id="nowTitle">Nothing on screen</h2>
-        <div class="prog" id="prog"></div>
+        <h2 class="now-title" id="nowTitle"></h2>
+        <div class="ready">
+          <div class="ready-row"><b id="readyText">0 of 0 ready</b><small id="readyHint"></small></div>
+          <div class="ready-bar"><i id="readyFill"></i></div>
+        </div>
       </div>
 
-      <div class="ctl" id="ctl">
-        <button class="btn primary reveal" id="revealBtn">Reveal results</button>
-        <div class="ctl-row">
-          <button class="btn" id="resetBtn">Reset votes</button>
-          <button class="btn" id="endBtn">Take off screen</button>
-        </div>
-      </div>
+      <button class="btn primary reveal" id="revealBtn">Reveal results</button>
 
       <div class="block who" id="whoBlock" hidden>
         <div class="who-head">
@@ -61,26 +72,30 @@
         </div>
       </div>
 
-      <div class="block">
-        <h3 class="h3">Join code on screen</h3>
-        <div class="seg" id="qrSeg" role="radiogroup">
-          <span class="seg-ind"></span>
-          <button role="radio" data-mode="big">Full screen</button>
-          <button role="radio" data-mode="small">Corner</button>
-          <button role="radio" data-mode="off">Hidden</button>
+      <div class="end-row">
+        <button class="btn" id="nextBtn">New session</button>
+        <button class="btn" id="endBtn">End session</button>
+      </div>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="more-in">
+          <h3 class="h3">Join code on screen</h3>
+          <div class="seg" id="qrSeg" role="radiogroup">
+            <span class="seg-ind"></span>
+            <button role="radio" data-mode="big">Full screen</button>
+            <button role="radio" data-mode="small">Corner</button>
+            <button role="radio" data-mode="off">Hidden</button>
+          </div>
+          <div class="more-row">
+            <button class="btn small" id="resetBtn">Clear votes</button>
+            <button class="btn small" id="clearBtn">Clear audience</button>
+          </div>
         </div>
-      </div>
-
-      <div class="block">
-        <h3 class="h3">Present</h3>
-        <div class="present" id="presentList"></div>
-      </div>
-
-      <div class="block danger">
-        <button class="btn flat small" id="clearBtn">Clear audience</button>
-        <button class="btn flat small" id="forgetBtn">Disconnect this phone</button>
-      </div>
+      </details>
     </div>
+
+    <button class="btn flat small forget" id="forgetBtn" hidden>Disconnect this phone</button>
   </section>
 
   <!-- Templates -->
@@ -110,9 +125,9 @@
           <summary>How to get a token</summary>
           <ol>
             <li>Create a private repository on GitHub for the data, for example <b>sliders-data</b>.</li>
-            <li>Go to GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens, and choose Generate new token.</li>
+            <li>Open <b>github.com/settings/personal-access-tokens/new</b> on a computer (or a phone browser in desktop mode).</li>
             <li>Under Repository access, pick Only select repositories and choose your data repository.</li>
-            <li>Under Permissions → Repository permissions, set Contents to Read and write.</li>
+            <li>Under Permissions, add Contents and set it to Read and write.</li>
             <li>Generate the token and paste it above. It stays on this phone only.</li>
           </ol>
         </details>
@@ -128,19 +143,27 @@
     </section>
   </section>
 
-  <!-- Editor -->
+  <!-- Editor: used both for a new session and for templates -->
   <div class="sheet" id="sheet" aria-hidden="true">
     <form class="sheet-in" id="edForm" autocomplete="off">
       <div class="sheet-top">
         <button type="button" class="btn small" id="edCancel">Cancel</button>
-        <span class="sheet-title" id="edHeading">New template</span>
-        <button type="submit" class="btn primary small">Save</button>
+        <span class="sheet-title" id="edHeading">New session</span>
+        <button type="submit" class="btn primary small" id="edSubmit">Start</button>
       </div>
-      <input class="input ed-title" id="edTitle" maxlength="120" placeholder="Presentation title" required>
-      <label class="switch ed-sw"><input type="checkbox" id="edTitles"><span></span>Show slider titles on screen</label>
+      <label class="ed-load" id="edLoadWrap" hidden>
+        <span>Fill from a template</span>
+        <select id="edLoad"><option value="">Choose…</option></select>
+      </label>
+      <input class="input ed-title" id="edTitle" maxlength="120" placeholder="Title on screen" required>
       <div class="ed-list" id="edList"></div>
       <button type="button" class="btn block add" id="edAdd">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add slider</button>
+      <div class="ed-opts">
+        <label class="switch"><input type="checkbox" id="edTitles"><span></span>Show slider titles on screen</label>
+        <label class="switch" id="edSaveWrap"><input type="checkbox" id="edSave"><span></span>Also save as a template</label>
+      </div>
+      <button type="submit" class="btn primary block ed-go" id="edSubmit2">Start session</button>
     </form>
   </div>
 

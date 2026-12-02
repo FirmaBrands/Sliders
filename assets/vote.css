@@ -38,7 +38,15 @@ body[data-screen="vote"] [data-s="vote"] { display: flex; flex-direction: column
 .me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-m { width: 30px; height: 30px; flex: none; }
 .v-list { display: flex; flex-direction: column; gap: 20px; margin-top: 18px; }
-.v-foot { min-height: 44px; display: grid; place-items: center; color: var(--ink-2); font-size: .9rem; padding-top: 18px; }
+.v-foot {
+  position: sticky; bottom: 0; z-index: 10; display: grid; gap: 10px; margin: 8px -22px -32px; padding: 18px 22px calc(22px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(236, 236, 238, 0), var(--bg) 30%);
+}
+.v-hint { text-align: center; color: var(--ink-2); font-size: .9rem; min-height: 1.2em; }
+.done { min-height: 60px; font-size: 1.05rem; }
+.done:disabled { opacity: 1; color: var(--ink-3); box-shadow: var(--press-sm); }
+body.is-ready .v-list { opacity: .55; pointer-events: none; transition: opacity .4s; }
+body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
 
 .sl { padding: 24px 20px 20px; border-radius: 30px; background: var(--bg); box-shadow: var(--raise); animation: enter .6s var(--out) both; animation-delay: calc(var(--i) * 70ms); }
 .sl-q { font-weight: 600; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 22px; text-align: center; text-wrap: balance; }

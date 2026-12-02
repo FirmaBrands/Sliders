@@ -10,7 +10,7 @@
   let pid = store.get('pid'); if (!pid) { pid = uid(10); store.set('pid', pid); }
   let profile = store.get('profile', { name: '', m: MASCOTS[Math.floor(Math.random() * MASCOTS.length)].id });
   let room = (Q.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let T = null, bus = null, state = null, joined = false, votes = [], builtKey = '';
+  let T = null, bus = null, state = null, joined = false, votes = [], ready = false, builtKey = '';
 
   /* ---------- Connection status ---------- */
   const net = $('#net');
@@ -114,7 +114,9 @@
     if (roundChanged) {
       const saved = store.get('votes', null);
       const n = d.tpl ? d.tpl.sliders.length : 0;
-      votes = saved && saved.room === room && saved.round === d.round ? saved.v.slice(0, n) : [];
+      const same = saved && saved.room === room && saved.round === d.round;
+      votes = same ? saved.v.slice(0, n) : [];
+      ready = !!(same && saved.ok);
       while (votes.length < n) votes.push(null);
     }
     if (joined && (roundChanged || prev.epoch !== d.epoch)) publish(1);
@@ -143,8 +145,8 @@
   function publish(qos = 0) {
     if (!bus || !state || !joined) return;
     clearTimeout(pubTimer); lastPub = performance.now();
-    bus.pub(T.vote(pid), { n: profile.name, m: profile.m, e: state.epoch, r: state.round, v: votes, t: Date.now() }, { retain: true, qos });
-    store.set('votes', { room, round: state.round, v: votes });
+    bus.pub(T.vote(pid), { n: profile.name, m: profile.m, e: state.epoch, r: state.round, v: votes, ok: ready, t: Date.now() }, { retain: true, qos });
+    store.set('votes', { room, round: state.round, v: votes, ok: ready });
   }
   function publishSoon() {
     const wait = 90 - (performance.now() - lastPub);
@@ -182,7 +184,7 @@
     list.appendChild(card);
 
     let dragging = false, grab = 0, lastX = 0, lastT = 0, vel = 0, tilt = 0, raf = 0, tick = -1;
-    const locked = () => state && state.phase === 'reveal';
+    const locked = () => ready || (state && state.phase === 'reveal');
 
     function paint(v) {
       if (v == null) { card.classList.remove('set'); card.style.setProperty('--v', .5); endL.style.setProperty('--o', .55); endR.style.setProperty('--o', .55); track.setAttribute('aria-valuenow', 50); return; }
@@ -271,13 +273,31 @@
     });
   }
 
+  /* One button: Done when everything is answered; after that it lets you change your mind */
   function updateFoot() {
-    const foot = $('#vFoot');
     if (!state || !state.tpl) return;
-    if (state.phase === 'reveal') { foot.textContent = 'Results are on the big screen'; return; }
+    const hint = $('#vHint'), btn = $('#doneBtn');
+    const revealed = state.phase === 'reveal';
     const n = votes.length, done = votes.filter(v => v != null).length;
-    foot.textContent = done === n ? 'All set. You can still adjust.' : `${done} of ${n} answered`;
+    document.body.classList.toggle('is-ready', ready && !revealed);
+    btn.hidden = revealed;
+    if (revealed) { hint.textContent = 'Results are on the big screen'; return; }
+    if (ready) {
+      hint.textContent = "You're done. Waiting for the reveal.";
+      btn.textContent = 'Change my answers'; btn.classList.remove('primary'); btn.disabled = false;
+      return;
+    }
+    btn.textContent = 'Done'; btn.classList.add('primary');
+    btn.disabled = done < n;
+    hint.textContent = done < n ? `${done} of ${n} answered` : '';
   }
+  $('#doneBtn').addEventListener('click', () => {
+    const all = votes.length && votes.every(v => v != null);
+    if (!ready && !all) return;
+    ready = !ready;
+    vibrate(ready ? [8, 40, 14] : 6);
+    publish(1); updateFoot();
+  });
 
   let lastPhase = null;
   function applyPhase() {

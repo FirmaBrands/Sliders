@@ -13,17 +13,10 @@
   }
 
   /* ---------- Templates ---------- */
-  let templates = store.get('templates', null);
+  let templates = store.get('templates', []);
   let tombstones = store.get('tombstones', {});      // id -> when it was deleted, so deletions sync too
   const touch = t => { t.updated = Date.now(); return t; };
   const saveTemplates = () => { store.set('templates', templates); store.set('tombstones', tombstones); queueSync(); };
-  async function loadTemplates() {
-    if (templates) return;
-    try { const r = await fetch('templates.json', { cache: 'no-store' }); templates = (await r.json()).templates || []; }
-    catch { templates = []; }
-    templates.forEach(t => { t.id = t.id || uid(8); });
-    saveTemplates();
-  }
 
   /* ---------- Tabs ---------- */
   const tabs = $('.tabs');
@@ -50,9 +43,10 @@
 
   function startLive() {
     $('#noRoom').hidden = !!sess;
-    $('#live').hidden = !sess;
-    if (!sess) { $('#aRoomText').textContent = 'No screen'; return; }
+    $('#forgetBtn').hidden = !sess;
+    if (!sess) { $('#idle').hidden = true; $('#live').hidden = true; $('#aRoomText').textContent = 'No screen'; return; }
     $('#aRoomText').innerHTML = `Room <b>${esc(sess.room)}</b>`;
+    renderLive();
     T = topics(sess.room);
     connect({
       index: sess.b, onStatus: s => $('#aDot').classList.toggle('on', s === 'online'),
@@ -74,50 +68,40 @@
   const queueRender = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; renderLive(); }); };
 
   function renderLive() {
-    const pill = $('#screenPill');
-    pill.querySelector('.dot').classList.toggle('on', online);
-    pill.lastElementChild.textContent = online ? 'Screen online' : 'Screen offline';
-    if (!state) return;
-    const ppl = [...people.values()].filter(p => p.e === state.epoch);
-    const revealed = state.phase === 'reveal';
-    $('#pCount').textContent = ppl.length;
-    $('#faces').innerHTML = ppl.slice(-4).map(p => mascot(p.m, { outline: 6 })).join('');
-
-    const tpl = state.tpl;
-    const title = $('#nowTitle');
-    title.textContent = tpl ? tpl.title : 'Nothing on screen';
-    title.classList.toggle('muted', !tpl);
-
-    const prog = $('#prog');
-    if (!tpl) prog.innerHTML = '';
-    else {
-      if (prog.childElementCount !== tpl.sliders.length || prog.dataset.k !== state.round) {
-        prog.dataset.k = state.round;
-        prog.innerHTML = tpl.sliders.map(s => `<div class="prog-row"><div class="prog-q"><span>${esc(s.q || `${s.l || 'Image'} — ${s.r || 'Image'}`)}</span><span></span></div><div class="bar"><i></i><b></b></div></div>`).join('');
-      }
-      [...prog.children].forEach((row, i) => {
-        const vs = ppl.filter(p => p.r === state.round && Array.isArray(p.v) && typeof p.v[i] === 'number').map(p => clamp(p.v[i]));
-        row.querySelector('.prog-q span:last-child').textContent = `${vs.length}/${ppl.length}`;
-        const bar = row.querySelector('.bar');
-        bar.style.setProperty('--p', ppl.length ? vs.length / ppl.length : 0);
-        bar.style.setProperty('--a', vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : .5);
-        bar.style.setProperty('--s', vs.length ? 1 : 0);
-      });
+    if (!sess) return;
+    const running = !!(state && state.tpl);
+    $('#idle').hidden = running;
+    $('#live').hidden = !running;
+    for (const id of ['#screenPill', '#screenPill0']) {
+      const pill = $(id);
+      pill.querySelector('.dot').classList.toggle('on', online);
+      pill.lastElementChild.textContent = online ? 'Screen online' : 'Screen offline';
     }
+    renderStartList();
+    const ppl = state ? [...people.values()].filter(p => p.e === state.epoch) : [];
+    $('#idleCount').textContent = ppl.length ? `${ppl.length} ${ppl.length === 1 ? 'person is' : 'people are'} in the room` : 'People can scan the code on screen to join now';
+    if (!running) return;
+
+    const revealed = state.phase === 'reveal';
+    $('#faces').innerHTML = ppl.slice(-5).map(p => mascot(p.m, { outline: 6 })).join('') + `<b>${ppl.length}</b>`;
+    $('#nowTitle').textContent = state.tpl.title || 'Untitled';
+
+    const ready = ppl.filter(p => p.r === state.round && p.ok).length;
+    const all = ppl.length > 0 && ready === ppl.length;
+    $('#readyText').textContent = ppl.length ? `${ready} of ${ppl.length} ready` : 'Waiting for people to join';
+    $('#readyHint').textContent = revealed ? 'Revealed' : all ? 'Everyone is ready' : '';
+    $('#readyFill').style.width = `${ppl.length ? (ready / ppl.length) * 100 : 0}%`;
 
     const rb = $('#revealBtn');
-    rb.disabled = !tpl;
     rb.textContent = revealed ? 'Reopen voting' : 'Reveal results';
     rb.classList.toggle('is-open', revealed);
-    $('#resetBtn').disabled = !tpl;
-    $('#endBtn').disabled = !tpl;
+    rb.classList.toggle('all-ready', all && !revealed);
 
     const k = { big: 0, small: 1, off: 2 }[state.qr] ?? 1;
     $('#qrSeg').style.setProperty('--k', k);
     $$('#qrSeg button').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === state.qr));
 
     renderWho(ppl, revealed);
-    renderPresent();
   }
 
   /* After the reveal: every slider, everyone on it, left to right */
@@ -148,15 +132,16 @@
     burst(document.body, r.left + r.width / 2, r.top + r.height / 2 + scrollY, { count: 22, spread: 160, size: 9 });
     b.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.34,1.56,.64,1)' });
   });
-  $('#resetBtn').addEventListener('click', () => { if (confirm('Clear every vote and start this round again?')) { send('reset'); toast('Votes cleared'); } });
-  $('#endBtn').addEventListener('click', () => { send('end'); toast('Taken off screen'); });
+  $('#resetBtn').addEventListener('click', () => { if (confirm('Clear every vote and let everyone answer again?')) { send('reset'); toast('Votes cleared'); } });
+  $('#endBtn').addEventListener('click', () => { if (confirm('End this session? The screen goes back to the join code.')) { send('end'); toast('Session ended'); } });
+  $('#nextBtn').addEventListener('click', () => openEditor('session'));
+  $('#newSession').addEventListener('click', () => openEditor('session'));
   $('#qrSeg').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { vibrate(4); send('qr', { mode: b.dataset.mode }); if (state) { state.qr = b.dataset.mode; renderLive(); } } });
   $('#clearBtn').addEventListener('click', () => { if (confirm('Remove everyone from the room? People still on the page will rejoin automatically.')) { send('clear'); toast('Audience cleared'); } });
   $('#forgetBtn').addEventListener('click', () => { if (confirm('Disconnect this phone from the screen?')) { store.del('admin'); location.reload(); } });
 
-  function present(id) {
-    const t = templates.find(x => x.id === id);
-    if (!t) return;
+  function present(t) {
+    if (!t || !bus) { toast('Not connected to the screen yet'); return; }
     const sliders = t.sliders.map(s => {
       const out = { q: s.q, l: s.l, r: s.r };
       for (const side of ['l', 'r']) {
@@ -167,44 +152,44 @@
     });
     send('load', { tpl: { id: t.id, title: t.title, titles: !!t.titles, sliders } });
     vibrate(10);
-    toast('On screen');
+    toast('Session started');
     showTab('live');
   }
 
-  function renderPresent() {
-    const cur = state && state.tpl ? state.tpl.id : null;
-    $('#presentList').innerHTML = templates.length ? templates.map(t => `
-      <div class="present-row ${t.id === cur ? 'on' : ''}">
+  /* Templates you can start straight from the session screen */
+  function renderStartList() {
+    $('#startTpl').hidden = !templates.length;
+    $('#startList').innerHTML = templates.map(t => `
+      <div class="present-row">
         <div><b>${esc(t.title || 'Untitled')}</b><small>${t.sliders.length} slider${t.sliders.length === 1 ? '' : 's'}</small></div>
-        <button class="btn small ${t.id === cur ? 'flat' : ''}" data-present="${esc(t.id)}">${t.id === cur ? 'Restart' : 'Present'}</button>
-      </div>`).join('') : '<p class="empty-tpl">Make a template to present it here.</p>';
+        <button class="btn small" data-start="${esc(t.id)}">Start</button>
+      </div>`).join('');
   }
-  $('#presentList').addEventListener('click', e => {
-    const b = e.target.closest('[data-present]'); if (!b) return;
-    if (state && state.tpl && state.tpl.id === b.dataset.present && !confirm('Restart this presentation? Current votes will be cleared.')) return;
-    present(b.dataset.present);
+  $('#startList').addEventListener('click', e => {
+    const b = e.target.closest('[data-start]'); if (!b) return;
+    present(templates.find(t => t.id === b.dataset.start));
   });
+  const renderPresent = renderStartList;
 
   /* ---------- Template library ---------- */
   function renderTemplates() {
     const list = $('#tplList');
-    if (!templates.length) { list.innerHTML = '<p class="empty-tpl">No templates yet. Tap New to make your first.</p>'; return; }
+    if (!templates.length) { list.innerHTML = '<p class="empty-tpl">No templates yet. Save sliders you reuse here, or tick “Also save as a template” when you start a session.</p>'; return; }
     list.innerHTML = templates.map((t, i) => `
       <article class="tpl" style="--i:${i}">
         <h3>${esc(t.title || 'Untitled')}</h3>
         <div class="tpl-qs">${t.sliders.slice(0, 3).map(s => `<span>${esc(s.q || `${s.l || 'Image'} — ${s.r || 'Image'}`)}</span>`).join('')}${t.sliders.length > 3 ? `<span>+${t.sliders.length - 3} more</span>` : ''}</div>
         <div class="tpl-act">
           <button class="btn" data-act="edit" data-id="${esc(t.id)}">Edit</button>
-          <button class="btn" data-act="dup" data-id="${esc(t.id)}">Duplicate</button>
-          <button class="btn" data-act="del" data-id="${esc(t.id)}">Delete</button>
-          ${sess ? `<button class="btn primary grow" data-act="present" data-id="${esc(t.id)}">Present</button>` : ''}
+          <button class="btn flat" data-act="del" data-id="${esc(t.id)}">Delete</button>
+          ${sess ? `<button class="btn primary grow" data-act="present" data-id="${esc(t.id)}">Start</button>` : ''}
         </div>
       </article>`).join('');
   }
   $('#tplList').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const t = templates.find(x => x.id === b.dataset.id); if (!t) return;
-    if (b.dataset.act === 'edit') openEditor(t);
+    if (b.dataset.act === 'edit') openEditor('template', t);
     if (b.dataset.act === 'dup') {
       const c = touch(JSON.parse(JSON.stringify(t))); c.id = uid(8); c.title = t.title + ' copy';
       templates.splice(templates.indexOf(t) + 1, 0, c); saveTemplates(); renderTemplates(); renderPresent(); toast('Duplicated');
@@ -213,9 +198,9 @@
       tombstones[t.id] = Date.now();
       templates = templates.filter(x => x !== t); saveTemplates(); renderTemplates(); renderPresent(); toast('Deleted');
     }
-    if (b.dataset.act === 'present') present(t.id);
+    if (b.dataset.act === 'present') present(t);
   });
-  $('#newBtn').addEventListener('click', () => openEditor(null));
+  $('#newBtn').addEventListener('click', () => openEditor('template'));
 
   $('#exportBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify({ templates }, null, 2)], { type: 'application/json' });
@@ -243,7 +228,7 @@
 
   /* ---------- Editor ---------- */
   const sheet = $('#sheet'), edList = $('#edList'), edTitle = $('#edTitle');
-  let editing = null;
+  let editing = null, edMode = 'session';
 
   function edRow(s = { q: '', l: '', r: '' }, animate) {
     const d = document.createElement('div');
@@ -290,18 +275,37 @@
     $('[data-ed="del"]', d).disabled = all.length === 1;
   });
 
-  function openEditor(t) {
-    editing = t;
-    $('#edHeading').textContent = t ? 'Edit template' : 'New template';
+  /* mode 'session': write the sliders for right now (optionally keep them). mode 'template': manage the library. */
+  function fillEditor(t) {
     edTitle.value = t ? t.title : '';
     $('#edTitles').checked = !!(t && t.titles);
     edList.innerHTML = '';
-    (t ? t.sliders : [{ q: '', l: '', r: '' }]).forEach(s => edList.appendChild(edRow(s)));
-    renumber();
+    (t && t.sliders.length ? t.sliders : [{ q: '', l: '', r: '' }]).forEach(s => edList.appendChild(edRow(JSON.parse(JSON.stringify(s)))));
+    renumber(); showQ();
+  }
+  /* Questions only show on screen when slider titles are on, so only ask for them then */
+  const showQ = () => edList.classList.toggle('no-q', !$('#edTitles').checked);
+  $('#edTitles').addEventListener('change', showQ);
+  function openEditor(mode, t = null) {
+    edMode = mode; editing = mode === 'template' ? t : null;
+    const session = mode === 'session';
+    $('#edHeading').textContent = session ? 'New session' : t ? 'Edit template' : 'New template';
+    $('#edSubmit').textContent = session ? 'Start' : 'Save';
+    $('#edSubmit2').textContent = session ? 'Start session' : 'Save template';
+    $('#edSaveWrap').hidden = !session;
+    $('#edSave').checked = false;
+    const load = $('#edLoad');
+    $('#edLoadWrap').hidden = !session || !templates.length;
+    load.innerHTML = '<option value="">Choose…</option>' + templates.map(x => `<option value="${esc(x.id)}">${esc(x.title || 'Untitled')}</option>`).join('');
+    fillEditor(t);
     sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); sheet.scrollTop = 0;
     document.body.style.overflow = 'hidden';
     if (!t) setTimeout(() => edTitle.focus(), 400);
   }
+  $('#edLoad').addEventListener('change', e => {
+    const t = templates.find(x => x.id === e.target.value);
+    if (t) { fillEditor(t); vibrate(6); }
+  });
   function closeEditor() { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; editing = null; }
 
   $('#edCancel').addEventListener('click', closeEditor);
@@ -346,6 +350,13 @@
       return;
     }
     const data = { title: edTitle.value.trim(), titles: $('#edTitles').checked, sliders };
+    if (edMode === 'session') {
+      if (state && state.tpl && state.phase !== 'lobby' && !confirm('Replace the session on screen? Its votes will be cleared.')) return;
+      let t = { id: uid(8), ...data };
+      if ($('#edSave').checked) { templates.unshift(touch(t)); saveTemplates(); renderTemplates(); }
+      closeEditor(); present(t);
+      return;
+    }
     if (editing) touch(Object.assign(editing, data));
     else templates.unshift(touch({ id: uid(8), ...data }));
     saveTemplates(); renderTemplates(); renderPresent();
@@ -494,12 +505,9 @@
   });
 
   /* ---------- Boot ---------- */
-  loadTemplates().then(() => {
-    templates.forEach(t => { if (t.updated == null) t.updated = 0; });
-    renderTemplates(); renderPresent();
-    setGhStatus(); if (GH.on) syncTemplates();
-    showTab(sess ? (store.get('tab', 'live')) : 'tpl');
-    if (!sess) $('#noRoom').hidden = false;
-    startLive();
-  });
+  templates.forEach(t => { if (t.updated == null) t.updated = 0; });
+  renderTemplates(); renderStartList();
+  setGhStatus(); if (GH.on) syncTemplates();
+  showTab(store.get('tab', 'live'));
+  startLive();
 })();
