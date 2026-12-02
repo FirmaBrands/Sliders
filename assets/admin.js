@@ -1,6 +1,8 @@
 /* Sliders — presenter controls + template library */
 (() => {
-  const { Q, uid, store, topics, connect, mascot, $, $$, esc, clamp, vibrate, burst, readImage, imgId } = SL;
+  const { Q, uid, store, topics, connect, mascot, $, $$, esc, clamp, vibrate, burst, readImage, imgId, isImgId } = SL;
+  const sent = new Map();          // image id -> picture, for everything this phone has put on screen
+  const lastAnswer = new Map();
 
   const toast = (msg, ms = 2200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); };
 
@@ -59,6 +61,18 @@
         if (d.phase === 'reveal') { clearTimeout(saveT); saveT = setTimeout(() => saveResults(), 1200); }
       });
       bus.sub(T.online, d => { online = !!(d && d.on); renderLive(); });
+      bus.sub(T.need, d => {
+        if (!d || !Array.isArray(d.ids)) return;
+        const now = Date.now();
+        for (const id of d.ids.slice(0, 24)) {
+          if (!isImgId(id) || now - (lastAnswer.get(id) || 0) < 1500) continue;
+          let pic = sent.get(id);
+          if (!pic) for (const t of templates) for (const s of t.sliders) for (const p of [s.lImg, s.rImg]) if (p && !pic && imgId(p) === id) pic = p;
+          if (!pic) continue;
+          sent.set(id, pic); lastAnswer.set(id, now);
+          setTimeout(() => bus.pub(T.img(id), { d: pic }, { qos: 1 }), 300);   // give the screen a moment to answer first
+        }
+      });
       bus.sub(T.votes, (d, _t, [pid]) => { if (d) people.set(pid, d); else people.delete(pid); queueRender(); });
       bus.pub(T.ctl(sess.key), { type: 'hello' }, { qos: 1 });
     });
@@ -146,7 +160,7 @@
       const out = { q: s.q, l: s.l, r: s.r };
       for (const side of ['l', 'r']) {
         const d = s[side + 'Img'];
-        if (d) { const iid = imgId(d); out[side + 'i'] = iid; bus.pub(T.img(iid), { d }, { retain: true, qos: 1 }); }
+        if (d) { const iid = imgId(d); out[side + 'i'] = iid; sent.set(iid, d); bus.pub(T.img(iid), { d }, { retain: true, qos: 1 }); }
       }
       return out;
     });

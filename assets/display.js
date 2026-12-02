@@ -1,6 +1,6 @@
 /* Sliders — big-screen display. Holds the session state; everyone else follows it. */
 (() => {
-  const { Q, uid, store, topics, connect, link, mascot, qrSVG, $, esc, tween, sleep, reduced, clamp, wakeLock, isImgId } = SL;
+  const { Q, uid, store, topics, connect, link, mascot, qrSVG, $, esc, tween, sleep, reduced, clamp, wakeLock, isImgId, isImgData, imageFetcher } = SL;
 
   /* ---------- Session ---------- */
   let sess = store.get('display', null);
@@ -16,7 +16,8 @@
   let state = { v: 1, round: uid(5), epoch: uid(5), phase: 'lobby', tpl: null, qr: 'small', paired: false, who: false };
   const people = new Map();
   const images = new Map();
-  let bus = null, restored = false, showPair = false;
+  let bus = null, restored = false, showPair = false, fetcher = null;
+  const lastSent = new Map();
 
   const body = document.body;
   const el = {
@@ -73,20 +74,33 @@
       queueRender();
     });
     bus.sub(T.imgs, (d, _t, [id]) => {
-      if (d && typeof d.d === 'string' && /^data:image\/(webp|jpeg|png);base64,/.test(d.d)) { images.set(id, d.d); paintEnds(); }
+      if (d && isImgData(d.d) && isImgId(id)) { images.set(id, d.d); paintEnds(); }
     });
+    /* someone is missing a picture: send it again if we have it */
+    bus.sub(T.need, d => {
+      if (!d || !Array.isArray(d.ids)) return;
+      const now = Date.now();
+      for (const id of d.ids.slice(0, 24)) {
+        if (!isImgId(id) || !images.has(id) || now - (lastSent.get(id) || 0) < 1500) continue;
+        lastSent.set(id, now);
+        bus.pub(T.img(id), { d: images.get(id) }, { qos: 1 });
+      }
+    });
+    fetcher = imageFetcher(bus, T, id => images.has(id));
     bus.sub(T.ctl(sess.key), handle);
     buildLinks();
     setTimeout(() => {
       restored = true;
       announce(); publishState(); render();
+      if (state.tpl) fetcher.want(state.tpl.sliders.flatMap(s => [s.li, s.ri]).filter(Boolean));
       if (state.phase === 'reveal') runReveal();
     }, 900);
   });
 
   /* ---------- Commands from the presenter's phone ---------- */
-  function handle(c) {
+  function handle(c, topic) {
     if (!c || !restored) return;
+    if (topic && topic !== T.ctl(sess.key)) return;   // ignore a phone that was paired before the last clear
     const prevPhase = state.phase;
     switch (c.type) {
       case 'hello': state.paired = true; showPair = false; break;
@@ -193,6 +207,7 @@
     });
     paintEnds();
     fit();
+    if (fetcher) fetcher.want(state.tpl.sliders.flatMap(s => [s.li, s.ri]).filter(Boolean));
   }
   function paintEnds() {
     rows.forEach(row => {
@@ -326,6 +341,22 @@
     });
   }
 
+  /* ---------- C: wipe the session and start over with a new control code ---------- */
+  function clearEverything() {
+    if (!restored || !bus) return;
+    if (!confirm('Clear everything? The sliders, votes and everyone in the room are removed, and the presenter needs to scan a new control code.')) return;
+    for (const pid of people.keys()) bus.pub(T.vote(pid), null, { retain: true, qos: 1 });
+    people.clear();
+    sess.key = uid(10); store.set('display', sess);
+    bus.sub(T.ctl(sess.key), handle);
+    state = { ...state, tpl: null, phase: 'lobby', who: false, avg: null, paired: false, epoch: uid(5), round: uid(5), qr: 'small' };
+    showPair = false;
+    clearReveal();
+    buildLinks();
+    publishState();
+    render();
+  }
+
   /* ---------- Local controls ---------- */
   let mouseT;
   addEventListener('mousemove', () => { body.classList.add('mouse'); clearTimeout(mouseT); mouseT = setTimeout(() => body.classList.remove('mouse'), 2200); });
@@ -335,7 +366,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'f') toggleFs();
-    else if (k === 'c') { showPair = !showPair; render(); }
+    else if (k === 'c') clearEverything();
     else if (k === 'r' && state.tpl) handle({ type: state.phase === 'reveal' ? 'reopen' : 'reveal' });
     else if (k === 'w' && state.phase === 'reveal') handle({ type: 'who', on: !state.who });
     else if (k === 'q') handle({ type: 'qr', mode: state.qr === 'big' ? 'small' : 'big' });

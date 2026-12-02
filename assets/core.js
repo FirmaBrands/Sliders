@@ -43,6 +43,7 @@
       ctl: key => `${base}/c/${key}`,
       img: id => `${base}/i/${id}`,
       imgs: `${base}/i/+`,
+      need: `${base}/need`,
     };
   };
 
@@ -201,16 +202,22 @@
   }
 
   /* ---------- Images for slider ends ---------- */
-  function readImage(file, max = 360) {
+  function readImage(file, max = 320) {
     return new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height));
-        const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(img.src);
-        let d = c.toDataURL('image/webp', .82);
-        if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', .82);
+        /* keep every picture small (under ~40 KB) so public relays pass it along reliably */
+        let size = max, q = .8, d = '';
+        for (let i = 0; i < 6; i++) {
+          const k = Math.min(1, size / Math.max(img.width, img.height));
+          const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          d = c.toDataURL('image/webp', q);
+          if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', q);
+          if (d.length < 40000) break;
+          size *= .8; q = Math.max(.6, q - .06);
+        }
         res(d);
       };
       img.onerror = rej;
@@ -219,6 +226,22 @@
   }
   const imgId = d => hash(d).toString(36) + (d.length % 1296).toString(36);
   const isImgId = v => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v);
+  const isImgData = v => typeof v === 'string' && v.length < 400000 && /^data:image\/(webp|jpeg|png);base64,/.test(v);
+
+  /* Ask for pictures this device is missing, again every few seconds until they've all arrived.
+     Relays don't always keep big messages for people who join late, so whoever has a picture sends it again. */
+  function imageFetcher(bus, T, have) {
+    let timer = 0, tries = 0, want = [];
+    const ask = () => {
+      clearTimeout(timer);
+      const missing = want.filter(id => !have(id));
+      if (!missing.length || tries > 40) return;
+      tries++;
+      bus.pub(T.need, { ids: missing.slice(0, 24) }, { qos: 1 });
+      timer = setTimeout(ask, Math.min(2500 + tries * 500, 8000));
+    };
+    return { want(ids) { want = [...new Set(ids.filter(isImgId))]; tries = 0; clearTimeout(timer); timer = setTimeout(ask, 1200); } };
+  }
 
   /* ---------- QR ---------- */
   function qrSVG(text, { accent = PINK } = {}) {
@@ -264,6 +287,6 @@
 
   window.SL = {
     CFG, NS, Q, uid, clamp, hash, esc, vibrate, $, $$, store, wakeLock, topics, connect, link, brokerIndexFromUrl,
-    MASCOTS, mascot, mascotById, qrSVG, tween, reduced, sleep, burst, PINK, readImage, imgId, isImgId,
+    MASCOTS, mascot, mascotById, qrSVG, tween, reduced, sleep, burst, PINK, readImage, imgId, isImgId, isImgData, imageFetcher,
   };
 })();

@@ -1,6 +1,6 @@
 /* Sliders — participant phone */
 (() => {
-  const { Q, uid, store, topics, connect, brokerIndexFromUrl, mascot, MASCOTS, $, $$, clamp, vibrate, wakeLock } = SL;
+  const { Q, uid, store, topics, connect, brokerIndexFromUrl, mascot, MASCOTS, $, $$, clamp, vibrate, wakeLock, isImgId, isImgData, imageFetcher } = SL;
   const images = new Map();
 
   const body = document.body;
@@ -10,7 +10,7 @@
   let pid = store.get('pid'); if (!pid) { pid = uid(10); store.set('pid', pid); }
   let profile = store.get('profile', { name: '', m: MASCOTS[Math.floor(Math.random() * MASCOTS.length)].id });
   let room = (Q.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let T = null, bus = null, state = null, joined = false, votes = [], ready = false, builtKey = '';
+  let T = null, bus = null, state = null, joined = false, votes = [], ready = false, builtKey = '', fetcher = null;
 
   /* ---------- Connection status ---------- */
   const net = $('#net');
@@ -29,8 +29,9 @@
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('room')), 5000);
       bus.sub(T.imgs, (d, _t, [id]) => {
-        if (d && typeof d.d === 'string' && /^data:image\/(webp|jpeg|png);base64,/.test(d.d)) { images.set(id, d.d); paintEnds(); }
+        if (d && isImgData(d.d) && isImgId(id)) { images.set(id, d.d); paintEnds(); }
       });
+      fetcher = imageFetcher(bus, T, id => images.has(id));
       bus.sub(T.state, d => {
         if (!d || d.v !== 1) return;
         clearTimeout(timer);
@@ -161,6 +162,7 @@
     list.innerHTML = '';
     $('#vTitle').textContent = state.tpl.title;
     sliders = state.tpl.sliders.map((s, i) => makeSlider(s, i));
+    if (fetcher) fetcher.want(state.tpl.sliders.flatMap(s => [s.li, s.ri]).filter(Boolean));
     updateFoot();
   }
 
@@ -211,7 +213,7 @@
       publishSoon();
       updateFoot();
     }
-    const metrics = () => { const r = track.getBoundingClientRect(); const pad = m.parentElement.offsetWidth / 2; return { r, pad }; };
+    const metrics = () => { const r = track.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(track).getPropertyValue('--pad')) || 19; return { r, pad }; };
     const xToV = x => { const { r, pad } = metrics(); return (x - grab - r.left - pad) / (r.width - pad * 2); };
 
     function loop() {

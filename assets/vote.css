@@ -53,7 +53,7 @@ body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
 
 /* The groove */
 .sl-track {
-  --h: 58px; --pad: calc(var(--h) / 2);
+  --h: 58px; --pad: 19px;   /* how close the handle's centre gets to each end: the mascot reaches right into the rounded ends */
   position: relative; height: var(--h); border-radius: 999px; background: var(--bg);
   box-shadow: inset 5px 5px 11px var(--lo), inset -5px -5px 11px var(--hi);
   touch-action: none; cursor: grab; outline: none;
@@ -75,6 +75,9 @@ body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
   transition: opacity .3s;
 }
 .sl:not(.left) .sl-fill { background: linear-gradient(90deg, rgba(255, 0, 84, .08), rgba(255, 0, 84, .55)); }
+/* the fill runs a little past the handle with a rounded end, so it meets the track's end cleanly */
+.sl:not(.left) .sl-fill { width: calc(var(--len, 0) * (100% - var(--pad) * 2) + var(--pad)); border-radius: 0 999px 999px 0; }
+.sl.left .sl-fill { left: calc(var(--fl, .5) * (100% - var(--pad) * 2)); width: calc(var(--len, 0) * (100% - var(--pad) * 2) + var(--pad)); border-radius: 999px 0 0 999px; }
 .sl.set .sl-fill { opacity: 1; }
 .sl-thumb {
   position: absolute; top: 50%; z-index: 3; pointer-events: none;
@@ -101,7 +104,7 @@ body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
 .sl.revealed .sl-avg { animation: avgIn .5s var(--out) forwards; animation-delay: calc(var(--i) * 420ms + 900ms); }
 @keyframes avgIn { to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 .sl.revealed .sl-track { cursor: default; }
-.sl.revealed .sl-thumb { opacity: .4; filter: grayscale(1); transition: opacity .6s, filter .6s; }
+.sl.revealed .sl-thumb { z-index: 5; }
 .sl.revealed .sl-fill { opacity: .25; }
 
 .net {

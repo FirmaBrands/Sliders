@@ -88,7 +88,7 @@ body.qr-off .join { visibility: hidden; }
 
 /* Reveal */
 .fill {
-  position: absolute; top: 0; bottom: 0; z-index: 3; opacity: 0; border-radius: 999px;
+  position: absolute; top: 0; bottom: 0; z-index: 1; opacity: 0; border-radius: 999px;
   background: linear-gradient(90deg, var(--bg), #FFC4D6 50%, #FF7FA6);
   box-shadow:
     inset calc(var(--th) * .1) calc(var(--th) * .1) calc(var(--th) * .22) rgba(190, 40, 90, .28),
@@ -108,13 +108,13 @@ body.qr-off .join { visibility: hidden; }
   content: ''; position: absolute; inset: 9%; border-radius: 50%; background: var(--pink);
   box-shadow: inset calc(var(--th) * .03) calc(var(--th) * .03) calc(var(--th) * .06) rgba(120, 0, 40, .35), 0 0 calc(var(--th) * .25) rgba(255, 0, 84, .35);
 }
-.row.revealed .tok { opacity: .14; filter: grayscale(1); }
+/* After the reveal the mascots stay fully visible, on top of the pink line and the marker */
+.row.revealed .tok { z-index: 7; }
 .row.revealed .tok .tok-n { opacity: 0; }
 .row.revealed .fill { opacity: 1; }
 
 /* After the reveal: bring everyone back, named, over a quieter result */
 .stage.who .row.revealed .fill { opacity: .35; }
-.stage.who .row.revealed .tok { opacity: 1; filter: none; z-index: 7; }
 .stage.who .row.revealed .tok .tok-n { opacity: 1; transform: translate(-50%, 0); }
 .stage.who .tok.below .tok-n { bottom: auto; top: calc(100% + .7vh); }
 .stage.who .tok.mute .tok-n { opacity: 0 !important; }

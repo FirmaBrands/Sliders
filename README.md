@@ -37,7 +37,7 @@ The display keeps its room code across reloads, so a refresh mid-session loses n
 | R | Reveal / reopen voting |
 | W | After a reveal: show or hide who voted where |
 | Q | Toggle the full-screen join code |
-| C | Show the pairing code again (to control from another phone) |
+| C | Clear everything (sliders, votes, everyone in the room) and show a new control code. Asks first. |
 | N | Start a fresh room with a new code |
 
 ## Templates
