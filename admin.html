@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sliders · Control</title>
+<meta name="theme-color" content="#ECECEE">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body class="admin">
+  <header class="a-top">
+    <div class="mark">Sliders<i></i></div>
+    <div class="a-room" id="aRoom"><span class="dot" id="aDot"></span><span id="aRoomText">No screen</span></div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <span class="tabs-ind" id="tabsInd"></span>
+    <button role="tab" aria-selected="true" data-tab="live">Live</button>
+    <button role="tab" aria-selected="false" data-tab="tpl">Templates</button>
+  </nav>
+
+  <!-- Live -->
+  <section class="panel" id="tab-live" role="tabpanel">
+    <div class="empty" id="noRoom">
+      <div class="empty-art"><i></i></div>
+      <h2>Connect a screen</h2>
+      <p>Open Sliders on the big screen, then scan the code it shows with this phone.</p>
+      <a class="btn" href="index.html" target="_blank" rel="noopener">Open the display</a>
+    </div>
+
+    <div class="live" id="live" hidden>
+      <div class="now">
+        <div class="now-top">
+          <span class="pill" id="screenPill"><span class="dot"></span><span>Screen offline</span></span>
+          <span class="people"><span class="faces" id="faces"></span><b id="pCount">0</b></span>
+        </div>
+        <h2 class="now-title" id="nowTitle">Nothing on screen</h2>
+        <div class="prog" id="prog"></div>
+      </div>
+
+      <div class="ctl" id="ctl">
+        <button class="btn primary reveal" id="revealBtn">Reveal results</button>
+        <div class="ctl-row">
+          <button class="btn" id="resetBtn">Reset votes</button>
+          <button class="btn" id="endBtn">Take off screen</button>
+        </div>
+      </div>
+
+      <div class="block who" id="whoBlock" hidden>
+        <div class="who-head">
+          <h3 class="h3">Who voted where</h3>
+          <label class="switch"><input type="checkbox" id="whoScreen"><span></span>On screen</label>
+        </div>
+        <div class="who-list" id="whoList"></div>
+      </div>
+
+      <div class="block">
+        <h3 class="h3">Join code on screen</h3>
+        <div class="seg" id="qrSeg" role="radiogroup">
+          <span class="seg-ind"></span>
+          <button role="radio" data-mode="big">Full screen</button>
+          <button role="radio" data-mode="small">Corner</button>
+          <button role="radio" data-mode="off">Hidden</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <h3 class="h3">Present</h3>
+        <div class="present" id="presentList"></div>
+      </div>
+
+      <div class="block danger">
+        <button class="btn flat small" id="clearBtn">Clear audience</button>
+        <button class="btn flat small" id="forgetBtn">Disconnect this phone</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Templates -->
+  <section class="panel" id="tab-tpl" role="tabpanel" hidden>
+    <div class="tpl-head">
+      <h2 class="h2">Templates</h2>
+      <button class="btn primary small" id="newBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New</button>
+    </div>
+    <div class="tpl-list" id="tplList"></div>
+    <div class="io">
+      <button class="btn small" id="exportBtn">Export all</button>
+      <label class="btn small">Import<input type="file" accept="application/json,.json" id="importIn" hidden></label>
+    </div>
+  </section>
+
+  <!-- Editor -->
+  <div class="sheet" id="sheet" aria-hidden="true">
+    <form class="sheet-in" id="edForm" autocomplete="off">
+      <div class="sheet-top">
+        <button type="button" class="btn small" id="edCancel">Cancel</button>
+        <span class="sheet-title" id="edHeading">New template</span>
+        <button type="submit" class="btn primary small">Save</button>
+      </div>
+      <input class="input ed-title" id="edTitle" maxlength="120" placeholder="Presentation title" required>
+      <label class="switch ed-sw"><input type="checkbox" id="edTitles"><span></span>Show slider titles on screen</label>
+      <div class="ed-list" id="edList"></div>
+      <button type="button" class="btn block add" id="edAdd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add slider</button>
+    </form>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>

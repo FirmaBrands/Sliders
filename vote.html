@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sliders</title>
+<meta name="theme-color" content="#ECECEE">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/vote.css">
+</head>
+<body class="voter" data-screen="boot">
+  <div class="net" id="net"><span class="dot"></span><span id="netText">Connecting</span></div>
+
+  <!-- Code entry -->
+  <section class="screen" data-s="code">
+    <div class="mark top-mark">Sliders<i></i></div>
+    <form class="center-col" id="codeForm" autocomplete="off">
+      <label class="big-label" for="codeIn">Enter the code on screen</label>
+      <input class="input code-in" id="codeIn" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="K7Q2XM">
+      <p class="err" id="codeErr" role="alert"></p>
+      <button class="btn primary block" type="submit">Join</button>
+    </form>
+  </section>
+
+  <!-- Profile -->
+  <section class="screen" data-s="profile">
+    <form class="profile" id="profileForm" autocomplete="off">
+      <div class="hero-m" id="heroM"></div>
+      <input class="input name-in" id="nameIn" maxlength="24" placeholder="Your name" aria-label="Your name" enterkeyhint="done">
+      <div class="grid-m" id="gridM" role="radiogroup" aria-label="Choose a mascot"></div>
+      <button class="btn primary block join-btn" id="joinBtn" type="submit" disabled>Join</button>
+    </form>
+  </section>
+
+  <!-- Waiting -->
+  <section class="screen" data-s="wait">
+    <div class="mark top-mark">Sliders<i></i></div>
+    <div class="center-col wait">
+      <button class="wait-m" id="waitM" aria-label="Edit your name and mascot"></button>
+      <div class="wait-name" id="waitName"></div>
+      <p class="wait-note">You're in. Voting opens soon.</p>
+    </div>
+  </section>
+
+  <!-- Voting -->
+  <section class="screen" data-s="vote">
+    <header class="v-head">
+      <h1 class="v-title" id="vTitle"></h1>
+      <button class="me" id="me" aria-label="Edit your name and mascot"><span class="me-m" id="meM"></span><span id="meName"></span></button>
+    </header>
+    <div class="v-list" id="vList"></div>
+    <div class="v-foot" id="vFoot"></div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/vote.js"></script>
+</body>
+</html>

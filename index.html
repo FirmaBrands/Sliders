@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sliders</title>
+<meta name="theme-color" content="#ECECEE">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/display.css">
+</head>
+<body class="display" data-mode="boot">
+
+  <header class="top">
+    <h1 class="title" id="title"></h1>
+    <div class="join" id="join">
+      <div class="tile join-qr" id="chipQr"></div>
+      <div class="join-meta">
+        <div class="join-code" id="chipCode"></div>
+        <small id="chipUrl"></small>
+        <small id="chipCount"></small>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage" aria-live="polite"></main>
+
+  <section class="lobby" id="lobby">
+    <div class="lobby-left">
+      <div class="mark lobby-mark">Sliders<i></i></div>
+      <h2 class="lobby-title" id="lobbyTitle"></h2>
+      <div class="crowd-count" id="crowdCount"></div>
+      <div class="crowd" id="crowd"></div>
+    </div>
+    <div class="lobby-right">
+      <div class="tile qr-big" id="joinQr"></div>
+      <div class="join-row">
+        <small id="joinUrl"></small>
+        <b id="joinCode"></b>
+      </div>
+    </div>
+  </section>
+
+  <section class="pair" id="pair">
+    <div class="pair-inner">
+      <div class="mark pair-mark">Sliders<i></i></div>
+      <div class="tile qr-pair" id="pairQr"></div>
+      <p class="pair-label">Scan with the presenter's phone to take control</p>
+      <a class="pair-link" id="pairLink" target="_blank" rel="noopener">Open controls in a new tab</a>
+    </div>
+  </section>
+
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting</span></div>
+  <button class="fs" id="fs" aria-label="Toggle full screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/display.js"></script>
+</body>
+</html>

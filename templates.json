@@ -1,0 +1,31 @@
+{
+  "templates": [
+    {
+      "id": "team-pulse",
+      "title": "Team pulse",
+      "sliders": [
+        { "q": "How did this sprint feel?", "l": "Rough", "r": "Smooth" },
+        { "q": "Your workload right now", "l": "Room to spare", "r": "Underwater" },
+        { "q": "How clear are our goals?", "l": "Foggy", "r": "Crystal clear" }
+      ]
+    },
+    {
+      "id": "brand-personality",
+      "title": "Where should the brand sit?",
+      "sliders": [
+        { "q": "Tone of voice", "l": "Playful", "r": "Serious" },
+        { "q": "Visual energy", "l": "Quiet", "r": "Loud" },
+        { "q": "Who it speaks to", "l": "Everyone", "r": "Insiders" },
+        { "q": "Attitude to change", "l": "Heritage", "r": "Disruptor" }
+      ]
+    },
+    {
+      "id": "workshop-close",
+      "title": "Before you go",
+      "sliders": [
+        { "q": "Was today worth your time?", "l": "Not really", "r": "Absolutely" },
+        { "q": "How confident are you about next steps?", "l": "Lost", "r": "Ready to go" }
+      ]
+    }
+  ]
+}
