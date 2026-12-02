@@ -128,6 +128,7 @@
     if (!state || !joined) return;
     renderMe();
     if (!state.tpl) { builtKey = ''; go('wait'); return; }
+    if (state.qr === 'big') { go('wait'); return; }      // join code is full screen: people are still arriving, voting isn't open yet
     const key = JSON.stringify(state.tpl) + state.round + profile.m;
     if (key !== builtKey) { buildSliders(); builtKey = key; }
     if (body.dataset.screen !== 'vote') go('vote');
@@ -185,7 +186,7 @@
     track.setAttribute('aria-label', s.q || `${s.l} to ${s.r}`);
     list.appendChild(card);
 
-    let dragging = false, grab = 0, lastX = 0, lastT = 0, vel = 0, tilt = 0, raf = 0, tick = -1;
+    let dragging = false, grab = 0, lastX = 0, lastT = 0, vel = 0, tilt = 0, raf = 0, tick = -1, wasEmpty = false;
     const locked = () => ready || (state && state.phase === 'reveal');
 
     function paint(v) {
@@ -231,6 +232,7 @@
     track.addEventListener('pointerdown', e => {
       if (locked()) return;
       e.preventDefault();
+      wasEmpty = votes[i] == null;
       track.setPointerCapture(e.pointerId);
       const { r, pad } = metrics();
       const cur = votes[i] ?? .5;
@@ -253,6 +255,7 @@
       if (!dragging) return;
       dragging = false; grab = 0; card.classList.remove('drag');
       publish(1); kick();
+      if (wasEmpty) { wasEmpty = false; guideToNext(i); }
     };
     track.addEventListener('pointerup', end);
     track.addEventListener('pointercancel', end);
@@ -275,31 +278,62 @@
     });
   }
 
-  /* One button: Done when everything is answered; after that it lets you change your mind */
+  /* The bottom bar always says what to do next:
+     unanswered sliders → "Next slider" takes you there; all answered → a big pink Done; after Done → change your mind. */
+  const ICON_DOWN = '<path d="M6 9l6 6 6-6"/>', ICON_CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+  let wasComplete = false;
+  function firstEmpty(after = -1) {
+    for (let k = after + 1; k < votes.length; k++) if (votes[k] == null) return k;
+    for (let k = 0; k <= after && k < votes.length; k++) if (votes[k] == null) return k;
+    return -1;
+  }
+  function showSlider(k) {
+    const s = sliders[k]; if (!s) return;
+    s.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    s.card.classList.remove('flash'); void s.card.offsetWidth; s.card.classList.add('flash');
+  }
+  function guideToNext(i) {
+    const k = firstEmpty(i);
+    if (k < 0) { setTimeout(() => $('#doneBtn').scrollIntoView({ behavior: 'smooth', block: 'end' }), 250); return; }
+    const r = sliders[k].card.getBoundingClientRect();
+    if (r.top > innerHeight * .55 || r.bottom < 0) setTimeout(() => showSlider(k), 350);
+  }
   function updateFoot() {
     if (!state || !state.tpl) return;
-    const hint = $('#vHint'), btn = $('#doneBtn');
+    const hint = $('#vHint'), btn = $('#doneBtn'), txt = $('#doneText'), icon = $('#doneIcon');
     const revealed = state.phase === 'reveal';
-    const n = votes.length, done = votes.filter(v => v != null).length;
+    const n = votes.length, done = votes.filter(v => v != null).length, complete = n > 0 && done === n;
     document.body.classList.toggle('is-ready', ready && !revealed);
+    $('#vDots').innerHTML = votes.map((v, k) => `<button type="button" class="${v != null ? 'on' : ''}" data-k="${k}" aria-label="Slider ${k + 1}${v != null ? ', answered' : ''}"></button>`).join('');
+    $('#vDots').hidden = revealed || n < 2;
     btn.hidden = revealed;
+    btn.classList.remove('primary', 'pulse');
     if (revealed) { hint.textContent = 'Results are on the big screen'; return; }
     if (ready) {
       hint.textContent = "You're done. Waiting for the reveal.";
-      btn.textContent = 'Change my answers'; btn.classList.remove('primary'); btn.disabled = false;
+      txt.textContent = 'Change my answers'; icon.hidden = true;
       return;
     }
-    btn.textContent = 'Done'; btn.classList.add('primary');
-    btn.disabled = done < n;
-    hint.textContent = done < n ? `${done} of ${n} answered` : '';
+    if (complete) {
+      hint.textContent = "All answered. Tap Done when you're happy.";
+      txt.textContent = 'Done'; icon.innerHTML = ICON_CHECK; icon.hidden = false;
+      btn.classList.add('primary', 'pulse');
+      if (!wasComplete) vibrate(12);
+    } else {
+      hint.textContent = `${done} of ${n} answered`;
+      const k = firstEmpty();
+      txt.textContent = done === 0 ? 'Next slider' : `Go to slider ${k + 1}`; icon.innerHTML = ICON_DOWN; icon.hidden = false;
+    }
+    wasComplete = complete;
   }
   $('#doneBtn').addEventListener('click', () => {
-    const all = votes.length && votes.every(v => v != null);
-    if (!ready && !all) return;
+    const complete = votes.length && votes.every(v => v != null);
+    if (!ready && !complete) { const k = firstEmpty(); if (k >= 0) { vibrate(4); showSlider(k); } return; }
     ready = !ready;
     vibrate(ready ? [8, 40, 14] : 6);
     publish(1); updateFoot();
   });
+  $('#vDots').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) showSlider(+b.dataset.k); });
 
   let lastPhase = null;
   function applyPhase() {

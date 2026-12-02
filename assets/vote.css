@@ -39,12 +39,23 @@ body[data-screen="vote"] [data-s="vote"] { display: flex; flex-direction: column
 .me-m { width: 30px; height: 30px; flex: none; }
 .v-list { display: flex; flex-direction: column; gap: 20px; margin-top: 18px; }
 .v-foot {
-  position: sticky; bottom: 0; z-index: 10; display: grid; gap: 10px; margin: 8px -22px -32px; padding: 18px 22px calc(22px + env(safe-area-inset-bottom));
-  background: linear-gradient(rgba(236, 236, 238, 0), var(--bg) 30%);
+  position: sticky; bottom: 0; z-index: 10; display: grid; gap: 10px; margin: 8px -22px -32px; padding: 30px 22px calc(22px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(236, 236, 238, 0), var(--bg) 26px, var(--bg));
 }
 .v-hint { text-align: center; color: var(--ink-2); font-size: .9rem; min-height: 1.2em; }
-.done { min-height: 60px; font-size: 1.05rem; }
-.done:disabled { opacity: 1; color: var(--ink-3); box-shadow: var(--press-sm); }
+.v-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.v-dots button { width: 12px; height: 12px; padding: 0; border-radius: 50%; box-shadow: var(--press-sm); transition: background .3s, box-shadow .3s; }
+.v-dots button.on { background: var(--pink); box-shadow: 1px 1px 3px rgba(160, 0, 50, .35); }
+.done { min-height: 62px; font-size: 1.08rem; gap: .5em; }
+.done svg { width: 20px; height: 20px; }
+.done.primary { min-height: 68px; font-size: 1.2rem; font-family: var(--display); font-weight: 700; }
+.done.pulse { animation: donePulse 2.2s var(--out) infinite; }
+@keyframes donePulse {
+  0%, 100% { box-shadow: 5px 5px 12px rgba(200, 0, 66, .32), -5px -5px 12px var(--hi), 0 0 0 0 rgba(255, 0, 84, .35); }
+  60% { box-shadow: 5px 5px 12px rgba(200, 0, 66, .32), -5px -5px 12px var(--hi), 0 0 0 12px rgba(255, 0, 84, 0); }
+}
+.sl.flash { animation: flash 1.2s var(--out); }
+@keyframes flash { 0%, 40% { box-shadow: var(--raise), 0 0 0 3px var(--pink); } 100% { box-shadow: var(--raise), 0 0 0 0 rgba(255, 0, 84, 0); } }
 body.is-ready .v-list { opacity: .55; pointer-events: none; transition: opacity .4s; }
 body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
 

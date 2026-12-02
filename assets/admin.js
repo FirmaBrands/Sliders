@@ -102,14 +102,15 @@
 
     const ready = ppl.filter(p => p.r === state.round && p.ok).length;
     const all = ppl.length > 0 && ready === ppl.length;
-    $('#readyText').textContent = ppl.length ? `${ready} of ${ppl.length} ready` : 'Waiting for people to join';
-    $('#readyHint').textContent = revealed ? 'Revealed' : all ? 'Everyone is ready' : '';
+    const joining = state.qr === 'big' && !revealed;
+    $('#readyText').textContent = joining ? `${ppl.length} joined` : ppl.length ? `${ready} of ${ppl.length} ready` : 'Waiting for people to join';
+    $('#readyHint').textContent = joining ? 'Join code is on screen' : revealed ? 'Revealed' : all ? 'Everyone is ready' : '';
     $('#readyFill').style.width = `${ppl.length ? (ready / ppl.length) * 100 : 0}%`;
 
     const rb = $('#revealBtn');
-    rb.textContent = revealed ? 'Reopen voting' : 'Reveal results';
+    rb.textContent = revealed ? 'Reopen voting' : joining ? 'Open voting' : 'Reveal results';
     rb.classList.toggle('is-open', revealed);
-    rb.classList.toggle('all-ready', all && !revealed);
+    rb.classList.toggle('all-ready', all && !revealed && !joining);
 
     const k = { big: 0, small: 1, off: 2 }[state.qr] ?? 1;
     $('#qrSeg').style.setProperty('--k', k);
@@ -140,6 +141,7 @@
   $('#revealBtn').addEventListener('click', e => {
     if (!state || !state.tpl) return;
     if (state.phase === 'reveal') { send('reopen'); vibrate(6); return; }
+    if (state.qr === 'big') { send('qr', { mode: 'small' }); vibrate(8); toast('Voting is open'); return; }
     send('reveal');
     vibrate([12, 50, 12, 50, 24]);
     const b = e.currentTarget, r = b.getBoundingClientRect();
