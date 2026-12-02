@@ -71,7 +71,7 @@
 
   /** Create or update a file. Pass the sha you read to update; omit it to create. */
   async function write(path, text, message, sha) {
-    const body = { message, content: b64(text), branch: cfg.branch };
+    const body = { message, content: typeof text === 'object' ? text.base64 : b64(text), branch: cfg.branch };
     if (sha) body.sha = sha;
     try {
       const res = await req('PUT', cpath(path), body);

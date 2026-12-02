@@ -102,8 +102,10 @@ body.is-ready .v-hint { color: var(--ink); font-weight: 600; }
 .sl-ends { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; }
 .sl-ends span { font-weight: 600; font-size: 16px; line-height: 1.15; max-width: 46%; opacity: var(--o, .6); transition: opacity .15s; }
 .sl-ends .r { text-align: right; }
-.sl-ends .has-img { width: 52px; height: 52px; }
-.sl-ends img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 22%; box-shadow: var(--raise-sm); }
+.sl-ends .has-img { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.sl-ends .has-img b { font-weight: 600; font-size: 15px; }
+.sl-ends .has-img b:empty { display: none; }
+.sl-ends img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 22%; box-shadow: var(--raise-sm); }
 
 /* Room average after the reveal: the same knob as the big screen */
 .sl-avg {

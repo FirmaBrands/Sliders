@@ -36,7 +36,7 @@ body.qr-off .join { visibility: hidden; }
   --th: max(30px, min(9.5vh, calc(var(--row) * .38)));
   --pad: calc(var(--th) / 2);
   --tk: max(24px, calc(var(--th) * .66));
-  --img: max(34px, min(10vh, calc(var(--row) * .5)));
+  --img: max(34px, min(9vh, calc(var(--row) * .4)));
   display: grid; grid-template-columns: 11vw 1fr 11vw; column-gap: 2vw; row-gap: calc(var(--row) * .08);
   align-content: center; align-items: center; min-height: 0;
 }
@@ -45,10 +45,11 @@ body.qr-off .join { visibility: hidden; }
 .end { font-size: max(13px, min(1.05vw, calc(var(--row) * .14))); color: var(--ink-2); line-height: 1.2; transition: color .6s, transform .7s var(--spring); }
 .end.l { grid-column: 1; grid-row: 2; text-align: right; transform-origin: right center; }
 .end.r { grid-column: 3; grid-row: 2; transform-origin: left center; }
-.end.has-img { width: var(--img); height: var(--img); }
-.end.l.has-img { justify-self: end; }
-.end.r.has-img { justify-self: start; }
-.end img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 22%; transition: opacity .6s, filter .6s;
+.end.has-img { display: grid; justify-items: center; gap: calc(var(--img) * .1); width: max-content; max-width: 100%; text-align: center; }
+.end.l.has-img { justify-self: end; transform-origin: center; }
+.end.r.has-img { justify-self: start; transform-origin: center; }
+.end .cap:empty { display: none; }
+.end img { display: block; width: var(--img); height: var(--img); object-fit: cover; border-radius: 22%; transition: opacity .6s, filter .6s;
   box-shadow: calc(var(--img) * .08) calc(var(--img) * .08) calc(var(--img) * .2) var(--lo), calc(var(--img) * -.08) calc(var(--img) * -.08) calc(var(--img) * .2) var(--hi); }
 .row.lean-l .end.l, .row.lean-r .end.r { color: var(--ink); transform: scale(1.08); }
 .row.lean-l .end.r, .row.lean-r .end.l { color: var(--ink-3); }
@@ -88,14 +89,12 @@ body.qr-off .join { visibility: hidden; }
 
 /* Reveal */
 .fill {
-  position: absolute; top: 0; bottom: 0; z-index: 1; opacity: 0; border-radius: 999px;
-  background: linear-gradient(90deg, var(--bg), #FFC4D6 50%, #FF7FA6);
-  box-shadow:
-    inset calc(var(--th) * .1) calc(var(--th) * .1) calc(var(--th) * .22) rgba(190, 40, 90, .28),
-    inset calc(var(--th) * -.1) calc(var(--th) * -.1) calc(var(--th) * .22) rgba(255, 255, 255, .55);
+  position: absolute; top: 0; bottom: 0; z-index: 1; opacity: 0;
+  /* grows out of the centre line toward the marker; see-through so the groove's shading shows */
+  background: linear-gradient(90deg, rgba(255, 0, 84, 0), rgba(255, 0, 84, .22) 45%, rgba(255, 0, 84, .5));
   transition: opacity .4s;
 }
-.fill.neg { background: linear-gradient(270deg, var(--bg), #FFC4D6 50%, #FF7FA6); }
+.fill.neg { background: linear-gradient(270deg, rgba(255, 0, 84, 0), rgba(255, 0, 84, .22) 45%, rgba(255, 0, 84, .5)); }
 .head {
   position: absolute; top: 50%; z-index: 6;
   left: calc(var(--pad) + var(--a, .5) * (100% - var(--pad) * 2));

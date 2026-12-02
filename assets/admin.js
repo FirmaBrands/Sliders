@@ -66,10 +66,9 @@
         const now = Date.now();
         for (const id of d.ids.slice(0, 24)) {
           if (!isImgId(id) || now - (lastAnswer.get(id) || 0) < 1500) continue;
-          let pic = sent.get(id);
-          if (!pic) for (const t of templates) for (const s of t.sliders) for (const p of [s.lImg, s.rImg]) if (p && !pic && imgId(p) === id) pic = p;
+          const pic = picFor(id);
           if (!pic) continue;
-          sent.set(id, pic); lastAnswer.set(id, now);
+          lastAnswer.set(id, now);
           setTimeout(() => bus.pub(T.img(id), { d: pic }, { qos: 1 }), 300);   // give the screen a moment to answer first
         }
       });
@@ -117,6 +116,7 @@
     $$('#qrSeg button').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === state.qr));
 
     renderWho(ppl, revealed);
+    if (revealed) queueShot();
   }
 
   /* After the reveal: every slider, everyone on it, left to right */
@@ -155,6 +155,13 @@
   $('#qrSeg').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { vibrate(4); send('qr', { mode: b.dataset.mode }); if (state) { state.qr = b.dataset.mode; renderLive(); } } });
   $('#clearBtn').addEventListener('click', () => { if (confirm('Remove everyone from the room? They have to tap Join again to take part.')) { send('clear'); toast('Audience cleared'); } });
   $('#forgetBtn').addEventListener('click', () => { if (confirm('Disconnect this phone from the screen?')) { store.del('admin'); location.reload(); } });
+
+  function picFor(id) {
+    let pic = sent.get(id);
+    if (!pic) for (const t of templates) for (const s of t.sliders) for (const p of [s.lImg, s.rImg]) if (p && !pic && imgId(p) === id) pic = p;
+    if (pic) sent.set(id, pic);
+    return pic || null;
+  }
 
   function present(t) {
     if (!t || !bus) { toast('Not connected to the screen yet'); return; }
@@ -477,6 +484,41 @@
 
   function setSaveStatus(msg, bad) { const el = $('#saveStatus'); el.textContent = msg || ''; el.classList.toggle('bad', !!bad); }
 
+  /* ---------- Results as a picture ---------- */
+  function imageData() {
+    if (!state || !state.tpl) return null;
+    const ppl = [...people.values()].filter(p => p.e === state.epoch && p.r === state.round && Array.isArray(p.v));
+    return {
+      title: state.tpl.title, titles: !!state.tpl.titles,
+      date: new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }),
+      sliders: state.tpl.sliders.map(s => ({ q: s.q, l: s.l, r: s.r, lImg: s.li ? picFor(s.li) : null, rImg: s.ri ? picFor(s.ri) : null })),
+      people: ppl.map(p => ({ n: p.n, m: p.m, v: state.tpl.sliders.map((_, i) => (typeof p.v[i] === 'number' ? clamp(p.v[i]) : null)) })),
+      avg: state.tpl.sliders.map((_, i) => (state.avg && state.avg[i] != null ? state.avg[i] : null)),
+    };
+  }
+  let shot = null, shotKey = '', shotT = 0;
+  const toBlob = c => new Promise(res => c.toBlob(res, 'image/png'));
+  async function makeShot() {
+    const d = imageData(); if (!d) return null;
+    const key = JSON.stringify([d.title, d.avg, d.people.map(p => p.v)]);
+    if (shot && key === shotKey) return shot;
+    const blob = await toBlob(await SL.resultsImage(d));
+    shot = blob; shotKey = key;
+    return blob;
+  }
+  function queueShot() { clearTimeout(shotT); shotT = setTimeout(() => makeShot().catch(() => {}), 600); }
+  const shotName = () => `${slug(state && state.tpl ? state.tpl.title : 'results')}-${new Date().toISOString().slice(0, 10)}.png`;
+  function deliver(blob) {
+    const file = new File([blob], shotName(), { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+      navigator.share({ files: [file], title: state.tpl.title }).catch(() => {});
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const blobToB64 = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+
   let savedKey = '';
   async function saveResults(force) {
     const r = collectResults(); if (!r) return;
@@ -494,7 +536,10 @@
     delete r._hasImages;
     setSaveStatus('Saving to GitHub…');
     try {
-      for (const [ext, text] of [['json', JSON.stringify(r, null, 2)], ['csv', toCSV(r)]]) {
+      const png = await makeShot().then(b => b && blobToB64(b)).catch(() => null);
+      const files = [['json', JSON.stringify(r, null, 2)], ['csv', toCSV(r)]];
+      if (png) files.push(['png', { base64: png }]);
+      for (const [ext, text] of files) {
         const path = `${entry.base}.${ext}`;
         let sha = entry[ext];
         try { entry[ext] = (await GH.write(path, text, `Results: ${r.template.title}`, sha)).sha; }
@@ -512,12 +557,13 @@
     }
   }
 
-  $('#csvBtn').addEventListener('click', () => {
-    const r = collectResults(); if (!r) return;
-    const blob = new Blob(['\ufeff' + toCSV(r)], { type: 'text/csv' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `${slug(r.template.title)}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('#csvBtn').addEventListener('click', async () => {
+    const d = imageData(); if (!d) return;
+    const key = JSON.stringify([d.title, d.avg, d.people.map(p => p.v)]);
+    if (shot && key === shotKey) { deliver(shot); return; }      // ready already: share straight away
+    const btn = $('#csvBtn'); btn.disabled = true; btn.textContent = 'Making image…';
+    try { deliver(await makeShot()); } catch { toast("Couldn't make the image"); }
+    btn.disabled = false; btn.textContent = 'Download results';
   });
 
   /* ---------- Boot ---------- */

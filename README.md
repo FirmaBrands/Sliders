@@ -60,7 +60,8 @@ From then on:
 
 - **Templates** sync to `templates.json` in the data repository whenever you create, edit, duplicate, delete or import one. Connect a second phone with the same repository and token and it gets the same templates. Deletions sync too.
 - **Results** are saved every time you reveal, as `results/<date>/<time>-<template>-<round>.json` and a matching `.csv` you can open in Excel or Google Sheets. Reopening and revealing the same round again updates those two files rather than making new ones. The CSV has one row per person, one column per slider (0 = left end, 100 = right end), and an average row.
-- **Download results** under *Who voted where* saves the same CSV to the phone, with or without GitHub.
+- Each reveal also saves a `.png` picture of the results next to them.
+- **Download results** under *Who voted where* makes that picture on the phone (on a phone it opens the share sheet, so you can save it to Photos or send it), with or without GitHub.
 
 The token is stored only on the phone that connected; **Disconnect** removes it. Because it can only touch the contents of the one data repository, that's the most it can ever change. The phone that saves results needs to be open when you reveal.
 

@@ -283,7 +283,13 @@
   function paintEnds(scope = document) {
     $$('.sl-ends span', scope).forEach(e => {
       const src = e._img && images.get(e._img);
-      if (src) { if (e.dataset.img !== e._img) { e.dataset.img = e._img; e.classList.add('has-img'); e.innerHTML = '<img alt="">'; e.firstChild.src = src; e.firstChild.alt = e._txt || ''; } }
+      if (src) {
+        if (e.dataset.img !== e._img) {
+          e.dataset.img = e._img; e.classList.add('has-img');
+          e.innerHTML = '<img alt=""><b></b>';                     // the picture, with its word underneath
+          e.firstChild.src = src; e.firstChild.alt = e._txt || ''; e.lastChild.textContent = e._txt || '';
+        }
+      }
       else if (!e.dataset.img) e.textContent = e._txt || '';
     });
   }

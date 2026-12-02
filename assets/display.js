@@ -214,7 +214,11 @@
       for (const [el2, txt, id] of [[row.endL, row.s.l, row.s.li], [row.endR, row.s.r, row.s.ri]]) {
         const src = id && images.get(id);
         if (src) {
-          if (el2.dataset.img !== id) { el2.dataset.img = id; el2.classList.add('has-img'); el2.innerHTML = '<img alt="">'; el2.firstChild.src = src; el2.firstChild.alt = txt; }
+          if (el2.dataset.img !== id) {
+            el2.dataset.img = id; el2.classList.add('has-img');
+            el2.innerHTML = '<img alt=""><span class="cap"></span>';      // the picture, with its word underneath
+            el2.firstChild.src = src; el2.firstChild.alt = txt; el2.lastChild.textContent = txt || '';
+          }
         } else if (el2.dataset.img || !el2.textContent) { delete el2.dataset.img; el2.classList.remove('has-img'); el2.textContent = txt; }
       }
     });
@@ -285,12 +289,13 @@
   let revealDone = false, revealRun = 0;
   const ease = t => (t < .5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
 
-  function setA(row, a, from) {
+  /* The marker leaves the centre line and travels to the average; the pink grows out of the centre behind it */
+  function setA(row, a, from = .5) {
     row.el.style.setProperty('--a', a);
-    const x = `(var(--pad) + ${a} * (100% - var(--pad) * 2))`;
-    if (from === 0) { row.fill.style.left = '0px'; row.fill.style.width = `calc(${x} + var(--pad))`; }
-    else { row.fill.style.left = `calc(${x} - var(--pad))`; row.fill.style.width = `calc(100% - ${x} + var(--pad))`; }
-    row.fill.classList.toggle('neg', from === 1);
+    const lo = Math.min(from, a), hi = Math.max(from, a);
+    row.fill.style.left = `calc(var(--pad) + ${lo} * (100% - var(--pad) * 2))`;
+    row.fill.style.width = `calc(${hi - lo} * (100% - var(--pad) * 2))`;
+    row.fill.classList.toggle('neg', a < from);
   }
 
   async function runReveal() {
@@ -309,7 +314,7 @@
   async function revealRow(row, avg, run) {
     const r = row.el;
     if (avg == null) { r.classList.add('revealed'); return; }
-    const from = row.from = avg < .5 ? 1 : 0;
+    const from = row.from = .5;
     setA(row, from, from);
     r.classList.add('revealed');
     row.head.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }],
@@ -337,7 +342,7 @@
     rows.forEach(row => {
       row.el.classList.remove('revealed', 'lean-l', 'lean-r');
       row.head.getAnimations().forEach(a => a.cancel());
-      setA(row, .5, 0);
+      setA(row, .5, .5);
     });
   }
 
