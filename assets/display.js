@@ -107,7 +107,7 @@
       case 'load': {
         const tpl = sanitizeTpl(c.tpl); if (!tpl) return;
         state.tpl = tpl; state.round = uid(5); state.phase = 'vote'; state.who = false;
-        if (state.qr === 'big') state.qr = 'small';
+        state.qr = 'big';   // every new session opens on the full-screen join code; the presenter opens voting
         break;
       }
       case 'reveal':

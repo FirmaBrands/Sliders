@@ -22,7 +22,7 @@ It's static HTML/CSS/JS with no build step, server or account. It runs free on G
 3. While people scan the join code, tap **Write the sliders**: a title, then up to 12 sliders. Each end can be a word, an image (the picture button next to it), or both. Or tap **Start** next to a saved template.
    - **Show slider titles on screen** adds a question above each slider.
    - **Also save as a template** keeps these sliders for next time.
-4. People drag their mascot on each slider, then tap **Done**. Your phone shows how many are ready. Nobody can sit on the fence: 40–60% can't be chosen, so the handle snaps to one side.
+4. The session opens on the full-screen join code so people can arrive; their phones wait. Tap **Open voting** when you're ready. People drag their mascot on each slider, then tap **Done**. Your phone shows how many are ready. Nobody can sit on the fence: 40–60% can't be chosen, so the handle snaps to one side.
 5. Tap **Reveal results**. Each slider's average marker sweeps in from the side the room leans away from.
 6. After the reveal, **Who voted where** lists every person on every slider. Switch **On screen** to show everyone's mascots with names on the big screen.
 7. **New session** goes straight to the next set of sliders; **End session** puts the screen back to the join code. Less common controls (join code size, clearing votes or the audience) are under **More options**.
