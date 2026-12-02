@@ -46,7 +46,7 @@
     try {
       await enterRoom(code);
       const u = new URL(location.href); u.searchParams.set('r', room); history.replaceState(null, '', u);
-      if (profile.name && store.get('joined.' + room)) { joined = true; publish(1); route(); }
+      if (profile.name && store.get('joined.' + room) === state.epoch) { joined = true; publish(1); route(); }
       else openProfile(false);
     } catch (e) {
       go('code');
@@ -99,7 +99,8 @@
     const name = nameIn.value.trim().slice(0, 24);
     if (!name) return;
     profile.name = name; store.set('profile', profile);
-    store.set('joined.' + room, true);
+    store.set('joined.' + room, state.epoch);
+    $('#kickNote').hidden = true;
     joined = true; nameIn.blur();
     vibrate([6, 40, 10]);
     publish(1); route();
@@ -120,7 +121,16 @@
       ready = !!(same && saved.ok);
       while (votes.length < n) votes.push(null);
     }
-    if (joined && (roundChanged || prev.epoch !== d.epoch)) publish(1);
+    if (joined && prev && prev.epoch !== d.epoch) {
+      joined = false; ready = false;
+      store.del('joined.' + room);
+      builtKey = '';
+      openProfile(false);
+      $('#kickNote').hidden = false;
+      vibrate([20, 60, 20]);
+      return;
+    }
+    if (joined && roundChanged) publish(1);
     if (joined) route();
   }
 

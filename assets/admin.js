@@ -153,7 +153,7 @@
   $('#nextBtn').addEventListener('click', () => openEditor('session'));
   $('#newSession').addEventListener('click', () => openEditor('session'));
   $('#qrSeg').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { vibrate(4); send('qr', { mode: b.dataset.mode }); if (state) { state.qr = b.dataset.mode; renderLive(); } } });
-  $('#clearBtn').addEventListener('click', () => { if (confirm('Remove everyone from the room? People still on the page will rejoin automatically.')) { send('clear'); toast('Audience cleared'); } });
+  $('#clearBtn').addEventListener('click', () => { if (confirm('Remove everyone from the room? They have to tap Join again to take part.')) { send('clear'); toast('Audience cleared'); } });
   $('#forgetBtn').addEventListener('click', () => { if (confirm('Disconnect this phone from the screen?')) { store.del('admin'); location.reload(); } });
 
   function present(t) {

@@ -31,6 +31,8 @@ The display keeps its room code across reloads, so a refresh mid-session loses n
 
 ### Display keyboard shortcuts
 
+Shortcuts work with any keyboard language and with Caps Lock on. Click once on the big screen's page first so it has the keyboard focus.
+
 | Key | Action |
 | --- | --- |
 | F | Full screen |

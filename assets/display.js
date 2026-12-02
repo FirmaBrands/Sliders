@@ -364,7 +364,9 @@
   $('#fs').addEventListener('click', toggleFs);
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = e.key.toLowerCase();
+    /* go by the physical key, so shortcuts work with any keyboard language (Hebrew, Russian, …) and with Caps Lock */
+    const k = { KeyF: 'f', KeyC: 'c', KeyR: 'r', KeyW: 'w', KeyQ: 'q', KeyN: 'n' }[e.code] || (e.key || '').toLowerCase();
+    if (e.repeat) return;
     if (k === 'f') toggleFs();
     else if (k === 'c') clearEverything();
     else if (k === 'r' && state.tpl) handle({ type: state.phase === 'reveal' ? 'reopen' : 'reveal' });
