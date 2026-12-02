@@ -55,6 +55,10 @@
           <label class="switch"><input type="checkbox" id="whoScreen"><span></span>On screen</label>
         </div>
         <div class="who-list" id="whoList"></div>
+        <div class="who-foot">
+          <small class="save-status" id="saveStatus"></small>
+          <button class="btn small" id="csvBtn">Download results</button>
+        </div>
       </div>
 
       <div class="block">
@@ -91,6 +95,37 @@
       <button class="btn small" id="exportBtn">Export all</button>
       <label class="btn small">Import<input type="file" accept="application/json,.json" id="importIn" hidden></label>
     </div>
+
+    <section class="store" id="store">
+      <div class="store-head">
+        <h3 class="h3">Save to GitHub</h3>
+      </div>
+      <form class="store-form" id="ghForm" autocomplete="off">
+        <p class="store-p">Keep templates and every session's results in a private GitHub repository, so they're on any device you connect.</p>
+        <input class="input" id="ghRepo" placeholder="owner/repository" autocapitalize="off" spellcheck="false">
+        <input class="input" id="ghToken" type="password" placeholder="Access token" autocapitalize="off" spellcheck="false">
+        <p class="err" id="ghErr" role="alert"></p>
+        <button class="btn primary block" type="submit" id="ghConnect">Connect</button>
+        <details class="store-help">
+          <summary>How to get a token</summary>
+          <ol>
+            <li>Create a private repository on GitHub for the data, for example <b>sliders-data</b>.</li>
+            <li>Go to GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens, and choose Generate new token.</li>
+            <li>Under Repository access, pick Only select repositories and choose your data repository.</li>
+            <li>Under Permissions → Repository permissions, set Contents to Read and write.</li>
+            <li>Generate the token and paste it above. It stays on this phone only.</li>
+          </ol>
+        </details>
+      </form>
+      <div class="store-on" id="ghOn" hidden>
+        <div class="store-repo"><span class="dot on"></span><b id="ghRepoName"></b></div>
+        <small class="store-last" id="ghLast"></small>
+        <div class="store-act">
+          <button class="btn small" id="ghSync">Sync now</button>
+          <button class="btn flat small" id="ghOff">Disconnect</button>
+        </div>
+      </div>
+    </section>
   </section>
 
   <!-- Editor -->
@@ -114,6 +149,7 @@
 <script src="vendor/mqtt.min.js"></script>
 <script src="assets/config.js"></script>
 <script src="assets/core.js"></script>
+<script src="assets/github.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>

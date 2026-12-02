@@ -40,9 +40,26 @@ The display keeps its room code across reloads, so a refresh mid-session loses n
 
 ## Templates
 
-Templates are saved on the presenter's phone, in the browser's local storage. To move them to another device, use **Export all** and **Import**.
+Without GitHub storage, templates are saved on the presenter's phone, in the browser's local storage. To move them to another device, use **Export all** and **Import**.
 
 To ship default templates with your copy, edit `templates.json`. Those load the first time a phone opens the controls.
+
+## Saving templates and results to a private GitHub repository
+
+1. Create a **private** repository for the data, e.g. `sliders-data`. Keep it separate from the site's public repository.
+2. On GitHub go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+   - Repository access: **Only select repositories** → your data repository.
+   - Permissions → Repository permissions → **Contents: Read and write**. Nothing else.
+   - Pick an expiry that suits you; you'll paste a new token when it runs out.
+3. On the presenter's phone open **Templates → Save to GitHub**, enter `owner/sliders-data` and the token, and tap **Connect**.
+
+From then on:
+
+- **Templates** sync to `templates.json` in the data repository whenever you create, edit, duplicate, delete or import one. Connect a second phone with the same repository and token and it gets the same templates. Deletions sync too.
+- **Results** are saved every time you reveal, as `results/<date>/<time>-<template>-<round>.json` and a matching `.csv` you can open in Excel or Google Sheets. Reopening and revealing the same round again updates those two files rather than making new ones. The CSV has one row per person, one column per slider (0 = left end, 100 = right end), and an average row.
+- **Download results** under *Who voted where* saves the same CSV to the phone, with or without GitHub.
+
+The token is stored only on the phone that connected; **Disconnect** removes it. Because it can only touch the contents of the one data repository, that's the most it can ever change. The phone that saves results needs to be open when you reveal.
 
 ## Images
 

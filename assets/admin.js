@@ -14,7 +14,9 @@
 
   /* ---------- Templates ---------- */
   let templates = store.get('templates', null);
-  const saveTemplates = () => store.set('templates', templates);
+  let tombstones = store.get('tombstones', {});      // id -> when it was deleted, so deletions sync too
+  const touch = t => { t.updated = Date.now(); return t; };
+  const saveTemplates = () => { store.set('templates', templates); store.set('tombstones', tombstones); queueSync(); };
   async function loadTemplates() {
     if (templates) return;
     try { const r = await fetch('templates.json', { cache: 'no-store' }); templates = (await r.json()).templates || []; }
@@ -35,7 +37,7 @@
   tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { vibrate(4); showTab(b.dataset.tab); } });
 
   /* ---------- Live ---------- */
-  let bus = null, T = null, state = null, online = false;
+  let bus = null, T = null, state = null, online = false, saveT = 0;
   const people = new Map();
   let ackTimer = 0;
 
@@ -57,7 +59,11 @@
       onConnect: b => b.client && b.pub(T.ctl(sess.key), { type: 'hello' }, { qos: 1 }),
     }).then(b => {
       bus = b;
-      bus.sub(T.state, d => { if (d && d.v === 1) { clearTimeout(ackTimer); state = d; renderLive(); } });
+      bus.sub(T.state, d => {
+        if (!d || d.v !== 1) return;
+        clearTimeout(ackTimer); state = d; renderLive();
+        if (d.phase === 'reveal') { clearTimeout(saveT); saveT = setTimeout(() => saveResults(), 1200); }
+      });
       bus.sub(T.online, d => { online = !!(d && d.on); renderLive(); });
       bus.sub(T.votes, (d, _t, [pid]) => { if (d) people.set(pid, d); else people.delete(pid); queueRender(); });
       bus.pub(T.ctl(sess.key), { type: 'hello' }, { qos: 1 });
@@ -200,10 +206,11 @@
     const t = templates.find(x => x.id === b.dataset.id); if (!t) return;
     if (b.dataset.act === 'edit') openEditor(t);
     if (b.dataset.act === 'dup') {
-      const c = JSON.parse(JSON.stringify(t)); c.id = uid(8); c.title = t.title + ' copy';
+      const c = touch(JSON.parse(JSON.stringify(t))); c.id = uid(8); c.title = t.title + ' copy';
       templates.splice(templates.indexOf(t) + 1, 0, c); saveTemplates(); renderTemplates(); renderPresent(); toast('Duplicated');
     }
     if (b.dataset.act === 'del' && confirm(`Delete “${t.title}”?`)) {
+      tombstones[t.id] = Date.now();
       templates = templates.filter(x => x !== t); saveTemplates(); renderTemplates(); renderPresent(); toast('Deleted');
     }
     if (b.dataset.act === 'present') present(t.id);
@@ -223,7 +230,7 @@
       let added = 0;
       for (const t of incoming) {
         const okImg = v => (typeof v === 'string' && /^data:image\/(webp|jpeg|png);base64,/.test(v) ? v : undefined);
-        const clean = { id: String(t.id || uid(8)), title: String(t.title || 'Untitled').slice(0, 120), titles: !!t.titles,
+        const clean = { id: String(t.id || uid(8)), updated: Date.now(), title: String(t.title || 'Untitled').slice(0, 120), titles: !!t.titles,
           sliders: t.sliders.slice(0, 12).map(s => ({ q: String(s.q || ''), l: String(s.l || ''), r: String(s.r || ''), lImg: okImg(s.lImg), rImg: okImg(s.rImg) })) };
         const i = templates.findIndex(x => x.id === clean.id);
         if (i >= 0) templates[i] = clean; else { templates.push(clean); added++; }
@@ -339,15 +346,158 @@
       return;
     }
     const data = { title: edTitle.value.trim(), titles: $('#edTitles').checked, sliders };
-    if (editing) Object.assign(editing, data);
-    else templates.unshift({ id: uid(8), ...data });
+    if (editing) touch(Object.assign(editing, data));
+    else templates.unshift(touch({ id: uid(8), ...data }));
     saveTemplates(); renderTemplates(); renderPresent();
     closeEditor(); vibrate(8); toast('Saved');
   });
 
+  /* ---------- GitHub: templates ---------- */
+  const TPL_PATH = 'templates.json';
+  let syncT = 0, syncing = false, syncAgain = false;
+  function queueSync() { if (!GH.on) return; clearTimeout(syncT); syncT = setTimeout(syncTemplates, 900); }
+
+  function mergeTemplates(remote) {
+    const dead = { ...remote.deleted };
+    for (const [id, ts] of Object.entries(tombstones)) dead[id] = Math.max(dead[id] || 0, ts);
+    const byId = new Map();
+    for (const t of remote.templates || []) byId.set(t.id, t);
+    for (const t of templates) { const r = byId.get(t.id); if (!r || (t.updated || 0) >= (r.updated || 0)) byId.set(t.id, t); }
+    const alive = t => !(dead[t.id] && dead[t.id] >= (t.updated || 0));
+    const order = [...templates.map(t => t.id), ...(remote.templates || []).map(t => t.id)];
+    const merged = [...new Set(order)].map(id => byId.get(id)).filter(t => t && alive(t));
+    return { templates: merged, deleted: dead };
+  }
+
+  async function syncTemplates() {
+    if (!GH.on) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true; setGhStatus('Syncing…');
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const file = await GH.read(TPL_PATH);
+        let remote = { templates: [], deleted: {} };
+        if (file) { try { remote = JSON.parse(file.text); } catch {} }
+        const next = mergeTemplates(remote);
+        templates = next.templates; tombstones = next.deleted;
+        store.set('templates', templates); store.set('tombstones', tombstones);
+        renderTemplates(); renderPresent();
+        const text = JSON.stringify(next, null, 2);
+        if (file && file.text.trim() === text.trim()) break;
+        try { await GH.write(TPL_PATH, text, 'Update templates', file && file.sha); break; }
+        catch (e) { if (e.status === 409 && attempt < 2) continue; throw e; }   // someone else saved first: merge again
+      }
+      store.set('ghLast', Date.now());
+      setGhStatus();
+    } catch (e) {
+      setGhStatus(`Couldn't sync: ${e.message}`, true);
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; queueSync(); }
+    }
+  }
+
+  function setGhStatus(msg, bad) {
+    $('#ghForm').hidden = GH.on; $('#ghOn').hidden = !GH.on;
+    if (!GH.on) return;
+    $('#ghRepoName').textContent = GH.repo;
+    const last = store.get('ghLast', 0);
+    const el = $('#ghLast');
+    el.classList.toggle('bad', !!bad);
+    el.textContent = msg || (last ? `Synced ${new Date(last).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not synced yet');
+  }
+
+  $('#ghForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#ghErr'), btn = $('#ghConnect');
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Checking…';
+    try {
+      await GH.connect($('#ghRepo').value, $('#ghToken').value);
+      if (!GH.isPrivate && !confirm('This repository is public, so saved results will be visible to anyone. Use it anyway?')) { GH.disconnect(); throw new Error('Choose a private repository'); }
+      $('#ghToken').value = '';
+      vibrate(8); toast('Connected to GitHub');
+      setGhStatus(); await syncTemplates();
+    } catch (ex) { err.textContent = ex.message; }
+    btn.disabled = false; btn.textContent = 'Connect';
+  });
+  $('#ghSync').addEventListener('click', () => { vibrate(4); syncTemplates(); });
+  $('#ghOff').addEventListener('click', () => { if (confirm('Disconnect this phone from GitHub? Nothing in the repository is deleted.')) { GH.disconnect(); setGhStatus(); toast('Disconnected'); } });
+
+  /* ---------- Results ---------- */
+  const sliderLabel = s => s.q || `${s.l || 'Image'} – ${s.r || 'Image'}`;
+  function collectResults() {
+    if (!state || !state.tpl) return null;
+    const ppl = [...people.values()].filter(p => p.e === state.epoch && p.r === state.round && Array.isArray(p.v));
+    const sl = state.tpl.sliders;
+    const tpl = templates.find(t => t.id === state.tpl.id);
+    return {
+      template: { id: state.tpl.id, title: state.tpl.title, sliders: sl.map(s => ({ question: s.q, left: s.l, right: s.r })) },
+      room: sess.room, round: state.round, revealedAt: new Date().toISOString(),
+      averages: sl.map((_, i) => { const a = state.avg && state.avg[i]; return a == null ? null : Math.round(a * 100); }),
+      people: ppl.map(p => ({ name: p.n, mascot: p.m, votes: sl.map((_, i) => (typeof p.v[i] === 'number' ? Math.round(clamp(p.v[i]) * 100) : null)) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      _hasImages: !!(tpl && tpl.sliders.some(s => s.lImg || s.rImg)),
+    };
+  }
+  const csvCell = v => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  function toCSV(r) {
+    const head = ['Name', 'Mascot', ...r.template.sliders.map(s => `${sliderLabel({ q: s.question, l: s.left, r: s.right })} (0 = ${s.left || 'left'}, 100 = ${s.right || 'right'})`)];
+    const rows = r.people.map(p => [p.name, p.mascot, ...p.votes]);
+    rows.push(['Average', '', ...r.averages]);
+    return [head, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  }
+  const slug = s => (s || 'session').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-').slice(0, 40) || 'session';
+
+  function setSaveStatus(msg, bad) { const el = $('#saveStatus'); el.textContent = msg || ''; el.classList.toggle('bad', !!bad); }
+
+  let savedKey = '';
+  async function saveResults(force) {
+    const r = collectResults(); if (!r) return;
+    const key = state.round + JSON.stringify(r.averages) + r.people.length;
+    if (!force && key === savedKey) return;
+    savedKey = key;
+    if (!GH.on) { setSaveStatus('Connect GitHub in Templates to save results automatically.'); return; }
+    const saved = store.get('saved', {});
+    let entry = saved[state.round];
+    if (!entry) {
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      const base = `results/${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}/${pad(d.getHours())}${pad(d.getMinutes())}-${slug(r.template.title)}-${state.round}`;
+      entry = { base };
+    }
+    delete r._hasImages;
+    setSaveStatus('Saving to GitHub…');
+    try {
+      for (const [ext, text] of [['json', JSON.stringify(r, null, 2)], ['csv', toCSV(r)]]) {
+        const path = `${entry.base}.${ext}`;
+        let sha = entry[ext];
+        try { entry[ext] = (await GH.write(path, text, `Results: ${r.template.title}`, sha)).sha; }
+        catch (e) {
+          if (e.status !== 409 && e.status !== 422) throw e;
+          const cur = await GH.read(path);          // file changed or sha lost: update on top of what's there
+          entry[ext] = (await GH.write(path, text, `Results: ${r.template.title}`, cur && cur.sha)).sha;
+        }
+      }
+      saved[state.round] = entry; store.set('saved', saved);
+      setSaveStatus(`Saved to GitHub: ${entry.base.split('/').pop()}`);
+    } catch (e) {
+      savedKey = '';
+      setSaveStatus(`Couldn't save to GitHub: ${e.message}`, true);
+    }
+  }
+
+  $('#csvBtn').addEventListener('click', () => {
+    const r = collectResults(); if (!r) return;
+    const blob = new Blob(['\ufeff' + toCSV(r)], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `${slug(r.template.title)}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
   /* ---------- Boot ---------- */
   loadTemplates().then(() => {
+    templates.forEach(t => { if (t.updated == null) t.updated = 0; });
     renderTemplates(); renderPresent();
+    setGhStatus(); if (GH.on) syncTemplates();
     showTab(sess ? (store.get('tab', 'live')) : 'tpl');
     if (!sess) $('#noRoom').hidden = false;
     startLive();
